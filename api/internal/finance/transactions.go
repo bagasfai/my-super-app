@@ -1,0 +1,435 @@
+package finance
+
+import (
+	"context"
+	"encoding/base64"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
+	"github.com/bagasfai/my-super-app/api/internal/core/coredb"
+	"github.com/bagasfai/my-super-app/api/internal/finance/findb"
+	"github.com/bagasfai/my-super-app/api/internal/platform"
+	"github.com/bagasfai/my-super-app/api/internal/platform/dbx"
+	"github.com/bagasfai/my-super-app/api/internal/platform/httpx"
+)
+
+// Txn is how a transaction leaves the API. A transfer shows as its incoming leg,
+// carrying the source account, so the list reads "BCA → GoPay" once.
+type Txn struct {
+	ID              uuid.UUID  `json:"id"`
+	AccountID       uuid.UUID  `json:"account_id"`
+	AccountName     string     `json:"account_name"`
+	FromAccountID   *uuid.UUID `json:"from_account_id,omitempty"`
+	FromAccountName *string    `json:"from_account_name,omitempty"`
+	TxnDate         httpx.Date `json:"txn_date"`
+	Amount          int64      `json:"amount"`
+	Kind            string     `json:"kind"`
+	CategoryID      *uuid.UUID `json:"category_id"`
+	CategoryName    *string    `json:"category_name"`
+	CategoryParent  *string    `json:"category_parent"`
+	CategoryColor   *string    `json:"category_color"`
+	Note            *string    `json:"note"`
+	TransferGroupID *uuid.UUID `json:"transfer_group_id"`
+	Tags            []string   `json:"tags"`
+	CreatedAt       time.Time  `json:"created_at"`
+}
+
+func toTxn(r findb.ListTransactionsRow) Txn {
+	t := Txn{
+		ID: r.ID, AccountID: r.AccountID, AccountName: r.AccountName, FromAccountName: r.FromAccountName,
+		TxnDate: httpx.NewDate(r.TxnDate), Amount: r.Amount, Kind: r.Kind, CategoryID: r.CategoryID,
+		CategoryName: r.CategoryName, CategoryParent: r.CategoryParentName, CategoryColor: r.CategoryColor,
+		Note: r.Note, TransferGroupID: r.TransferGroupID, Tags: r.Tags, CreatedAt: r.CreatedAt,
+	}
+	if r.FromAccountID != nil {
+		t.FromAccountID = r.FromAccountID
+	}
+	if t.Tags == nil {
+		t.Tags = []string{}
+	}
+	return t
+}
+
+type TxnFilter struct {
+	From       *time.Time
+	To         *time.Time
+	AccountID  *uuid.UUID
+	CategoryID *uuid.UUID
+	Q          *string
+	Cursor     string
+	Limit      int32
+}
+
+// Cursor = base64("2026-12-11|<uuid>"): the last row seen. Keyset paging never skips or repeats
+// rows when new transactions are added while you scroll.
+func encodeCursor(t Txn) string {
+	return base64.RawURLEncoding.EncodeToString([]byte(t.TxnDate.Format(httpx.DateLayout) + "|" + t.ID.String()))
+}
+
+func decodeCursor(c string) (time.Time, uuid.UUID, error) {
+	raw, err := base64.RawURLEncoding.DecodeString(c)
+	if err != nil {
+		return time.Time{}, uuid.Nil, httpx.BadRequest("cursor tidak valid")
+	}
+	dateStr, idStr, ok := strings.Cut(string(raw), "|")
+	d, okDate := httpx.ParseDate(dateStr)
+	id, errID := uuid.Parse(idStr)
+	if !ok || !okDate || errID != nil {
+		return time.Time{}, uuid.Nil, httpx.BadRequest("cursor tidak valid")
+	}
+	return d, id, nil
+}
+
+func (s *Service) ListTransactions(ctx context.Context, p platform.Principal, f TxnFilter) ([]Txn, string, error) {
+	limit := f.Limit
+	if limit <= 0 || limit > 200 {
+		limit = 50
+	}
+	params := findb.ListTransactionsParams{
+		UserID: p.UserID, FromDate: f.From, ToDate: f.To, AccountID: f.AccountID, CategoryID: f.CategoryID, Q: f.Q,
+		CollapseTransfers: f.AccountID == nil,
+		RowLimit:          limit + 1, // one extra row tells us whether there is a next page
+	}
+	if f.Cursor != "" {
+		d, id, err := decodeCursor(f.Cursor)
+		if err != nil {
+			return nil, "", err
+		}
+		params.CursorDate, params.CursorID = &d, &id
+	}
+	rows, err := s.q.ListTransactions(ctx, params)
+	if err != nil {
+		return nil, "", err
+	}
+	next := ""
+	if len(rows) > int(limit) {
+		rows = rows[:limit]
+		next = "x"
+	}
+	out := make([]Txn, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, toTxn(r))
+	}
+	if next != "" {
+		next = encodeCursor(out[len(out)-1])
+	}
+	return out, next, nil
+}
+
+func (s *Service) GetTransaction(ctx context.Context, p platform.Principal, id uuid.UUID) (Txn, error) {
+	return getTxn(ctx, s.q, p.UserID, id)
+}
+
+func getTxn(ctx context.Context, q *findb.Queries, userID, id uuid.UUID) (Txn, error) {
+	rows, err := q.ListTransactions(ctx, findb.ListTransactionsParams{UserID: userID, ID: &id, RowLimit: 1})
+	if err != nil {
+		return Txn{}, err
+	}
+	if len(rows) == 0 {
+		return Txn{}, httpx.NotFound("Transaksi")
+	}
+	return toTxn(rows[0]), nil
+}
+
+type CreateTxnInput struct {
+	AccountID  uuid.UUID   `json:"account_id"`
+	TxnDate    httpx.Date  `json:"txn_date"`
+	Amount     int64       `json:"amount"` // signed: expense negative, income positive
+	Kind       string      `json:"kind"`
+	CategoryID *uuid.UUID  `json:"category_id"`
+	Note       *string     `json:"note"`
+	TagIDs     []uuid.UUID `json:"tag_ids"`
+}
+
+// checkRefs validates that every referenced row belongs to the user. IDs from the body are never trusted.
+func (s *Service) checkRefs(ctx context.Context, q *findb.Queries, p platform.Principal, f httpx.Fields, accountID uuid.UUID, categoryID *uuid.UUID, kind string, tagIDs []uuid.UUID) error {
+	acc, err := q.GetAccount(ctx, findb.GetAccountParams{ID: accountID, UserID: p.UserID})
+	switch {
+	case dbx.IsNotFound(err):
+		f.Add("account_id", "akun tidak ditemukan")
+	case err != nil:
+		return err
+	case acc.ArchivedAt != nil:
+		f.Add("account_id", "akun sudah diarsip")
+	}
+	if categoryID == nil {
+		f.Add("category_id", "wajib dipilih")
+	} else {
+		cat, err := q.GetCategory(ctx, findb.GetCategoryParams{ID: *categoryID, UserID: p.UserID})
+		switch {
+		case dbx.IsNotFound(err):
+			f.Add("category_id", "kategori tidak ditemukan")
+		case err != nil:
+			return err
+		case cat.Kind != kind:
+			f.Add("category_id", "kategori ini bukan untuk "+kindLabel(kind))
+		case cat.ArchivedAt != nil:
+			f.Add("category_id", "kategori sudah diarsip")
+		}
+	}
+	if len(tagIDs) > 0 {
+		n, err := s.tags.CountOwnedTags(ctx, coredb.CountOwnedTagsParams{UserID: p.UserID, Ids: tagIDs})
+		if err != nil {
+			return err
+		}
+		if int(n) != len(uniq(tagIDs)) {
+			f.Add("tag_ids", "ada tag yang tidak ditemukan")
+		}
+	}
+	return nil
+}
+
+func kindLabel(kind string) string {
+	if kind == "income" {
+		return "pemasukan"
+	}
+	return "pengeluaran"
+}
+
+func uniq(ids []uuid.UUID) []uuid.UUID {
+	seen := map[uuid.UUID]bool{}
+	out := ids[:0:0]
+	for _, id := range ids {
+		if !seen[id] {
+			seen[id] = true
+			out = append(out, id)
+		}
+	}
+	return out
+}
+
+func checkAmountSign(f httpx.Fields, kind string, amount int64) {
+	switch {
+	case amount == 0:
+		f.Add("amount", "wajib diisi")
+	case kind == "expense" && amount > 0:
+		f.Add("amount", "pengeluaran harus minus")
+	case kind == "income" && amount < 0:
+		f.Add("amount", "pemasukan harus plus")
+	}
+}
+
+func cleanNote(n *string) *string {
+	if n == nil {
+		return nil
+	}
+	v := strings.TrimSpace(*n)
+	if v == "" {
+		return nil
+	}
+	return &v
+}
+
+func (s *Service) CreateTransaction(ctx context.Context, p platform.Principal, in CreateTxnInput) (Txn, error) {
+	f := httpx.Fields{}
+	if in.Kind != "expense" && in.Kind != "income" {
+		f.Add("kind", "harus expense atau income (pakai /transfers untuk transfer)")
+	}
+	checkAmountSign(f, in.Kind, in.Amount)
+	today := s.today(p)
+	if in.TxnDate.IsZero() {
+		in.TxnDate = httpx.NewDate(today)
+	} else if in.TxnDate.After(today) {
+		f.Add("txn_date", "tidak boleh di masa depan")
+	}
+	var out Txn
+	err := dbx.InTx(ctx, s.pool, func(tx pgx.Tx) error {
+		q := s.q.WithTx(tx)
+		if err := s.checkRefs(ctx, q, p, f, in.AccountID, in.CategoryID, in.Kind, in.TagIDs); err != nil {
+			return err
+		}
+		if err := f.Err(); err != nil {
+			return err
+		}
+		id, _ := uuid.NewV7()
+		if _, err := q.CreateTransaction(ctx, findb.CreateTransactionParams{
+			ID: id, UserID: p.UserID, AccountID: in.AccountID, TxnDate: in.TxnDate.Time, Amount: in.Amount,
+			Kind: in.Kind, CategoryID: in.CategoryID, Note: cleanNote(in.Note),
+		}); err != nil {
+			return err
+		}
+		for _, tag := range uniq(in.TagIDs) {
+			if err := q.AddTransactionTag(ctx, findb.AddTransactionTagParams{TransactionID: id, TagID: tag}); err != nil {
+				return err
+			}
+		}
+		var err error
+		out, err = getTxn(ctx, q, p.UserID, id)
+		return err
+	})
+	return out, err
+}
+
+type UpdateTxnInput struct {
+	AccountID  *uuid.UUID   `json:"account_id"`
+	TxnDate    *httpx.Date  `json:"txn_date"`
+	Amount     *int64       `json:"amount"`
+	CategoryID *uuid.UUID   `json:"category_id"`
+	Note       *string      `json:"note"`
+	TagIDs     *[]uuid.UUID `json:"tag_ids"`
+}
+
+// UpdateTransaction is a PATCH: fields left out keep their value.
+func (s *Service) UpdateTransaction(ctx context.Context, p platform.Principal, id uuid.UUID, in UpdateTxnInput) (Txn, error) {
+	var out Txn
+	err := dbx.InTx(ctx, s.pool, func(tx pgx.Tx) error {
+		q := s.q.WithTx(tx)
+		cur, err := q.GetTransaction(ctx, findb.GetTransactionParams{ID: id, UserID: p.UserID})
+		if dbx.IsNotFound(err) {
+			return httpx.NotFound("Transaksi")
+		}
+		if err != nil {
+			return err
+		}
+		if cur.Kind != "expense" && cur.Kind != "income" {
+			return httpx.Conflict("Transfer, saldo awal, dan koreksi saldo tidak bisa diubah. Hapus lalu catat ulang.")
+		}
+		next := findb.UpdateTransactionParams{
+			ID: id, UserID: p.UserID, AccountID: cur.AccountID, TxnDate: cur.TxnDate, Amount: cur.Amount,
+			CategoryID: cur.CategoryID, MerchantID: cur.MerchantID, Note: cur.Note,
+		}
+		if in.AccountID != nil {
+			next.AccountID = *in.AccountID
+		}
+		if in.TxnDate != nil && !in.TxnDate.IsZero() {
+			next.TxnDate = in.TxnDate.Time
+		}
+		if in.Amount != nil {
+			next.Amount = *in.Amount
+		}
+		if in.CategoryID != nil {
+			next.CategoryID = in.CategoryID
+		}
+		if in.Note != nil {
+			next.Note = cleanNote(in.Note)
+		}
+		f := httpx.Fields{}
+		checkAmountSign(f, cur.Kind, next.Amount)
+		if next.TxnDate.After(s.today(p)) {
+			f.Add("txn_date", "tidak boleh di masa depan")
+		}
+		var tags []uuid.UUID
+		if in.TagIDs != nil {
+			tags = *in.TagIDs
+		}
+		if err := s.checkRefs(ctx, q, p, f, next.AccountID, next.CategoryID, cur.Kind, tags); err != nil {
+			return err
+		}
+		if err := f.Err(); err != nil {
+			return err
+		}
+		if _, err := q.UpdateTransaction(ctx, next); err != nil {
+			return err
+		}
+		if in.TagIDs != nil {
+			if err := q.ClearTransactionTags(ctx, id); err != nil {
+				return err
+			}
+			for _, tag := range uniq(tags) {
+				if err := q.AddTransactionTag(ctx, findb.AddTransactionTagParams{TransactionID: id, TagID: tag}); err != nil {
+					return err
+				}
+			}
+		}
+		out, err = getTxn(ctx, q, p.UserID, id)
+		return err
+	})
+	return out, err
+}
+
+// DeleteTransaction removes a row. A transfer leg takes its whole group (both legs and the fee) with it;
+// deleting only the fee row leaves the transfer itself alone.
+func (s *Service) DeleteTransaction(ctx context.Context, p platform.Principal, id uuid.UUID) error {
+	return dbx.InTx(ctx, s.pool, func(tx pgx.Tx) error {
+		q := s.q.WithTx(tx)
+		cur, err := q.GetTransaction(ctx, findb.GetTransactionParams{ID: id, UserID: p.UserID})
+		if dbx.IsNotFound(err) {
+			return httpx.NotFound("Transaksi")
+		}
+		if err != nil {
+			return err
+		}
+		if cur.Kind == "transfer" && cur.TransferGroupID != nil {
+			return q.DeleteTransactionGroup(ctx, findb.DeleteTransactionGroupParams{UserID: p.UserID, TransferGroupID: cur.TransferGroupID})
+		}
+		return q.DeleteTransaction(ctx, findb.DeleteTransactionParams{ID: id, UserID: p.UserID})
+	})
+}
+
+type TransferInput struct {
+	FromAccountID uuid.UUID  `json:"from_account_id"`
+	ToAccountID   uuid.UUID  `json:"to_account_id"`
+	Amount        int64      `json:"amount"` // positive: how much arrives
+	Fee           int64      `json:"fee"`    // admin fee charged to the source account
+	TxnDate       httpx.Date `json:"txn_date"`
+	Note          *string    `json:"note"`
+}
+
+// CreateTransfer writes two legs (and a fee row) that share one transfer_group_id.
+func (s *Service) CreateTransfer(ctx context.Context, p platform.Principal, in TransferInput) (Txn, error) {
+	f := httpx.Fields{}
+	if in.Amount <= 0 {
+		f.Add("amount", "harus lebih dari 0")
+	}
+	if in.Fee < 0 {
+		f.Add("fee", "tidak boleh minus")
+	}
+	if in.FromAccountID == in.ToAccountID {
+		f.Add("to_account_id", "akun tujuan harus beda")
+	}
+	today := s.today(p)
+	if in.TxnDate.IsZero() {
+		in.TxnDate = httpx.NewDate(today)
+	} else if in.TxnDate.After(today) {
+		f.Add("txn_date", "tidak boleh di masa depan")
+	}
+	var out Txn
+	err := dbx.InTx(ctx, s.pool, func(tx pgx.Tx) error {
+		q := s.q.WithTx(tx)
+		for field, id := range map[string]uuid.UUID{"from_account_id": in.FromAccountID, "to_account_id": in.ToAccountID} {
+			acc, err := q.GetAccount(ctx, findb.GetAccountParams{ID: id, UserID: p.UserID})
+			switch {
+			case dbx.IsNotFound(err):
+				f.Add(field, "akun tidak ditemukan")
+			case err != nil:
+				return err
+			case acc.ArchivedAt != nil:
+				f.Add(field, "akun sudah diarsip")
+			}
+		}
+		if err := f.Err(); err != nil {
+			return err
+		}
+		group, _ := uuid.NewV7()
+		note := cleanNote(in.Note)
+		outID, _ := uuid.NewV7()
+		inID, _ := uuid.NewV7()
+		legs := []findb.CreateTransactionParams{
+			{ID: outID, UserID: p.UserID, AccountID: in.FromAccountID, TxnDate: in.TxnDate.Time, Amount: -in.Amount, Kind: "transfer", Note: note, TransferGroupID: &group},
+			{ID: inID, UserID: p.UserID, AccountID: in.ToAccountID, TxnDate: in.TxnDate.Time, Amount: in.Amount, Kind: "transfer", Note: note, TransferGroupID: &group},
+		}
+		if in.Fee > 0 {
+			cat, err := q.GetCategoryBySystemKey(ctx, findb.GetCategoryBySystemKeyParams{UserID: p.UserID, SystemKey: ptr(keyAdminFee)})
+			if err != nil {
+				return err
+			}
+			feeID, _ := uuid.NewV7()
+			legs = append(legs, findb.CreateTransactionParams{
+				ID: feeID, UserID: p.UserID, AccountID: in.FromAccountID, TxnDate: in.TxnDate.Time, Amount: -in.Fee,
+				Kind: "expense", CategoryID: &cat.ID, Note: ptr("Biaya admin transfer"), TransferGroupID: &group,
+			})
+		}
+		for _, leg := range legs {
+			if _, err := q.CreateTransaction(ctx, leg); err != nil {
+				return err
+			}
+		}
+		var err error
+		out, err = getTxn(ctx, q, p.UserID, inID)
+		return err
+	})
+	return out, err
+}

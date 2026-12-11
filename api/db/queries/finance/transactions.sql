@@ -1,0 +1,109 @@
+-- name: CreateTransaction :one
+INSERT INTO finance.transactions (id, user_id, account_id, txn_date, amount, kind, category_id, merchant_id, note, transfer_group_id)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+RETURNING *;
+
+-- name: AddTransactionTag :exec
+INSERT INTO finance.transaction_tags (transaction_id, tag_id) VALUES ($1, $2)
+ON CONFLICT DO NOTHING;
+
+-- name: ClearTransactionTags :exec
+DELETE FROM finance.transaction_tags WHERE transaction_id = $1;
+
+-- name: GetTransaction :one
+SELECT * FROM finance.transactions WHERE id = $1 AND user_id = $2;
+
+-- name: ListTransactionsByGroup :many
+SELECT * FROM finance.transactions
+WHERE user_id = $1 AND transfer_group_id = $2
+ORDER BY amount;
+
+-- name: ListTransactions :many
+-- Satu baris per kejadian. Transfer punya dua kaki (− dan +); kalau collapse_transfers,
+-- kaki minus disembunyikan dan kaki plus bawa nama akun asal.
+SELECT t.id, t.account_id, t.txn_date, t.amount, t.kind, t.category_id, t.merchant_id,
+       t.note, t.transfer_group_id, t.created_at,
+       a.name AS account_name,
+       c.name AS category_name,
+       c.color AS category_color,
+       pc.name AS category_parent_name,
+       sa.id AS from_account_id,
+       sa.name AS from_account_name,
+       COALESCE((SELECT array_agg(g.name ORDER BY g.name)::text[]
+                 FROM finance.transaction_tags tt JOIN core.tags g ON g.id = tt.tag_id
+                 WHERE tt.transaction_id = t.id), '{}')::text[] AS tags
+FROM finance.transactions t
+JOIN finance.accounts a ON a.id = t.account_id
+LEFT JOIN finance.categories c ON c.id = t.category_id
+LEFT JOIN finance.categories pc ON pc.id = c.parent_id
+LEFT JOIN LATERAL (
+  SELECT s.account_id FROM finance.transactions s
+  WHERE t.kind = 'transfer' AND t.amount > 0
+    AND s.transfer_group_id = t.transfer_group_id AND s.kind = 'transfer' AND s.amount < 0
+  LIMIT 1
+) src ON true
+LEFT JOIN finance.accounts sa ON sa.id = src.account_id
+WHERE t.user_id = sqlc.arg(user_id)
+  AND (sqlc.narg(id)::uuid IS NULL OR t.id = sqlc.narg(id))
+  AND (sqlc.narg(from_date)::date IS NULL OR t.txn_date >= sqlc.narg(from_date))
+  AND (sqlc.narg(to_date)::date IS NULL OR t.txn_date <= sqlc.narg(to_date))
+  AND (sqlc.narg(account_id)::uuid IS NULL OR t.account_id = sqlc.narg(account_id))
+  AND (sqlc.narg(category_id)::uuid IS NULL OR t.category_id = sqlc.narg(category_id) OR c.parent_id = sqlc.narg(category_id))
+  AND (sqlc.narg(q)::text IS NULL OR t.note ILIKE '%' || sqlc.narg(q) || '%' OR c.name ILIKE '%' || sqlc.narg(q) || '%')
+  AND NOT (sqlc.arg(collapse_transfers)::bool AND t.kind = 'transfer' AND t.amount < 0)
+  AND (sqlc.narg(cursor_date)::date IS NULL
+       OR (t.txn_date, t.id) < (sqlc.narg(cursor_date)::date, sqlc.narg(cursor_id)::uuid))
+ORDER BY t.txn_date DESC, t.id DESC
+LIMIT sqlc.arg(row_limit);
+
+-- name: UpdateTransaction :one
+UPDATE finance.transactions
+SET account_id  = $3,
+    txn_date    = $4,
+    amount      = $5,
+    category_id = $6,
+    merchant_id = $7,
+    note        = $8,
+    updated_at  = now()
+WHERE id = $1 AND user_id = $2
+RETURNING *;
+
+-- name: DeleteTransaction :exec
+DELETE FROM finance.transactions WHERE id = $1 AND user_id = $2;
+
+-- name: DeleteTransactionGroup :exec
+DELETE FROM finance.transactions WHERE user_id = $1 AND transfer_group_id = $2;
+
+-- name: PeriodTotals :one
+SELECT
+  COALESCE(SUM(amount) FILTER (WHERE kind = 'income'), 0)::bigint AS income,
+  COALESCE(-SUM(amount) FILTER (WHERE kind = 'expense'), 0)::bigint AS expense
+FROM finance.transactions
+WHERE user_id = $1 AND txn_date BETWEEN sqlc.arg(from_date) AND sqlc.arg(to_date);
+
+-- name: ExpensesOnDate :many
+SELECT t.id, t.amount, t.note, c.name AS category_name, c.color AS category_color
+FROM finance.transactions t
+LEFT JOIN finance.categories c ON c.id = t.category_id
+WHERE t.user_id = $1 AND t.txn_date = $2 AND t.kind = 'expense'
+ORDER BY t.created_at;
+
+-- name: EarliestTxnDate :one
+SELECT txn_date FROM finance.transactions WHERE user_id = $1 ORDER BY txn_date LIMIT 1;
+
+-- name: SpendableBalanceBefore :one
+-- Saldo awal hari: akun yang bisa dipakai belanja dan bukan utang, sebelum tanggal $2.
+-- Saldo awal yang dicatat hari ini juga dihitung, karena itu memang kondisi awal harinya.
+SELECT COALESCE(SUM(t.amount), 0)::bigint
+FROM finance.transactions t
+JOIN finance.accounts a ON a.id = t.account_id
+WHERE t.user_id = $1
+  AND (t.txn_date < $2 OR (t.kind = 'opening' AND t.txn_date = $2))
+  AND a.is_spendable AND NOT a.is_liability AND a.archived_at IS NULL;
+
+-- name: LastExpenseAccount :one
+SELECT t.account_id FROM finance.transactions t
+JOIN finance.accounts a ON a.id = t.account_id
+WHERE t.user_id = $1 AND t.kind = 'expense' AND a.archived_at IS NULL
+ORDER BY t.created_at DESC
+LIMIT 1;

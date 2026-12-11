@@ -1,0 +1,491 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Transaksi</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&amp;family=Hanken+Grotesk:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit}a:hover{opacity:.8}
+.scroll::-webkit-scrollbar{display:none}
+.scroll{scrollbar-width:none}
+button{font-family:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #7B5CE0;outline-offset:2px}
+input{font-family:inherit}
+.tn{font-variant-numeric:tabular-nums lining-nums}
+.disp{font-family:'Bricolage Grotesque',system-ui,sans-serif}
+@keyframes lapis{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.seg{transform-origin:left;animation:lapis .5s cubic-bezier(.2,.8,.2,1) both}
+@media (prefers-reduced-motion:reduce){.seg{animation:none}}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: {{t.bgGrad}}; color: {{t.ink}}; font-family: 'Hanken Grotesk', system-ui, sans-serif; transition: background .3s, color .3s">
+
+<div class="scroll" style="position: absolute; inset: 0; overflow-y: auto; padding: 0 0 170px; box-sizing: border-box">
+
+<header style="display: flex; align-items: center; gap: 6px; padding: 28px 12px 0 20px">
+<div style="flex: 1; font-size: 14px; font-weight: 600; color: {{t.muted}}">Jumat, 11 Desember</div>
+<button aria-label="Cari dan filter transaksi" style="width: 44px; height: 44px; border-radius: 22px; border: 0; background: transparent; color: {{t.ink}}; display: flex; align-items: center; justify-content: center">
+<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+</button>
+<button onClick="{{toggleDark}}" aria-label="{{themeLabel}}" style="width: 44px; height: 44px; border-radius: 22px; border: 0; background: transparent; color: {{t.ink}}; display: flex; align-items: center; justify-content: center">
+<sc-if value="{{dark}}" hint-placeholder-val="{{ false }}"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg></sc-if>
+<sc-if value="{{light}}" hint-placeholder-val="{{ true }}"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"></path></svg></sc-if>
+</button>
+</header>
+
+<section style="padding: 4px 20px 0">
+<div style="display: flex; justify-content: space-between; align-items: baseline">
+<h1 style="margin: 0; font-size: 16px; font-weight: 600">Aman dipakai hari ini</h1>
+<span style="font-size: 13px; font-weight: 600; color: {{t.muted}}">gajian 17 hari lagi</span>
+</div>
+<div class="disp tn" style="margin-top: 2px; display: flex; align-items: baseline; gap: 4px; color: {{safeColor}}; letter-spacing: -0.035em; line-height: 1">
+<span style="font-size: 28px; font-weight: 700">{{safeSign}}Rp</span>
+<span style="font-size: 64px; font-weight: 800">{{safeLeftNum}}</span>
+</div>
+<div style="margin-top: 14px; height: 18px; display: flex; gap: 3px" role="img" aria-label="{{lapisAria}}">
+<sc-for list="{{lapis}}" as="L" hint-placeholder-count="2">
+<div class="seg" style="width: {{L.w}}; flex: none; height: 100%; border-radius: 6px; background: {{L.bg}}; animation-delay: {{L.delay}}"></div>
+</sc-for>
+<div style="flex: 1; height: 100%; border-radius: 6px; background: repeating-linear-gradient(135deg, {{t.hatch}} 0 2px, transparent 2px 7px); border: 1.5px solid {{t.hatch}}; box-sizing: border-box"></div>
+</div>
+<div style="margin-top: 8px; display: flex; justify-content: space-between; align-items: center; gap: 8px">
+<span class="tn" style="font-size: 13px; color: {{t.muted}}">Sudah keluar {{todaySpendFmt}} dari jatah Rp146.200</span>
+<button onClick="{{toggleCalc}}" aria-expanded="{{showCalc}}" style="flex: none; height: 32px; padding: 0 2px; border: 0; background: none; color: {{t.link}}; font-size: 13px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px">{{calcLabel}}</button>
+</div>
+<sc-if value="{{showCalc}}" hint-placeholder-val="{{ false }}">
+<div class="tn" style="margin-top: 8px; display: grid; grid-template-columns: 1fr auto; row-gap: 6px; font-size: 13px; color: {{t.muted}}; border-left: 2px solid {{t.ube}}; padding-left: 12px">
+<span>Saldo yang bisa dipakai pagi ini</span><span>3.992.500</span>
+<span>Tagihan &amp; cicilan sebelum gajian</span><span>−1.086.000</span>
+<span>Sisa anggaran bensin &amp; laundry</span><span>−420.000</span>
+<span style="color: {{t.ink}}; font-weight: 700">Dibagi 17 hari</span><span style="color: {{t.ink}}; font-weight: 700">146.200/hari</span>
+<span>Sisa anggaran periode ini</span><span>{{budgetLeftFmt}}</span>
+</div>
+</sc-if>
+</section>
+
+<sc-if value="{{showSuggest}}" hint-placeholder-val="{{ true }}">
+<div style="margin: 18px 14px 0; padding: 6px 4px 6px 16px; border-radius: 999px; background: {{t.rose}}; color: {{t.onPastel}}; display: flex; align-items: center; gap: 10px">
+<div style="flex: 1; min-width: 0; font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{suggest.title}} belum dicatat</div>
+<button onClick="{{openTemplate}}" style="height: 40px; padding: 0 18px; border-radius: 20px; border: 0; background: #FFFFFF; color: {{t.onPastel}}; font-size: 14px; font-weight: 700">Catat</button>
+<button onClick="{{dismissSuggest}}" aria-label="Sembunyikan saran" style="width: 40px; height: 40px; border-radius: 20px; border: 0; background: none; color: {{t.onPastel}}; display: flex; align-items: center; justify-content: center; padding: 0">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg>
+</button>
+</div>
+</sc-if>
+
+<section style="margin-top: 26px; padding: 16px 12px 14px; border-top: 1px solid {{t.hair}}; border-bottom: 1px solid {{t.hair}}">
+<div style="display: flex; align-items: center; gap: 4px">
+<button onClick="{{prevPeriod}}" aria-label="Periode sebelumnya" disabled="{{prevDisabled}}" style="width: 44px; height: 44px; flex: none; border-radius: 22px; border: 0; background: transparent; color: {{prevColor}}; display: flex; align-items: center; justify-content: center">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg>
+</button>
+<div style="flex: 1; text-align: center">
+<div class="disp tn" style="font-size: 19px; font-weight: 700; letter-spacing: -0.01em">{{period.label}}</div>
+<div style="font-size: 13px; color: {{t.muted}}">{{period.tag}}</div>
+</div>
+<button onClick="{{nextPeriod}}" aria-label="Periode berikutnya" disabled="{{nextDisabled}}" style="width: 44px; height: 44px; flex: none; border-radius: 22px; border: 0; background: transparent; color: {{nextColor}}; display: flex; align-items: center; justify-content: center">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg>
+</button>
+</div>
+<div style="margin-top: 12px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr))">
+<div style="padding: 0 10px; text-align: center">
+<div style="font-size: 13px; color: {{t.muted}}">Pemasukan</div>
+<div class="disp tn" style="font-size: 22px; font-weight: 700; color: {{t.inInk}}">+{{period.inNum}}</div>
+</div>
+<div style="padding: 0 10px; text-align: center; border-left: 1px solid {{t.hair}}">
+<div style="font-size: 13px; color: {{t.muted}}">Pengeluaran</div>
+<div class="disp tn" style="font-size: 22px; font-weight: 700; color: {{t.outInk}}">−{{period.outNum}}</div>
+</div>
+</div>
+<sc-if value="{{notCurrent}}" hint-placeholder-val="{{ false }}">
+<div style="text-align: center; margin-top: 10px"><button onClick="{{toCurrent}}" style="height: 36px; padding: 0 16px; border-radius: 18px; border: 1.5px solid {{t.ink}}; background: transparent; color: {{t.ink}}; font-size: 13px; font-weight: 700">Kembali ke periode ini</button></div>
+</sc-if>
+</section>
+
+<sc-for list="{{groups}}" as="g" hint-placeholder-count="4">
+<section>
+<div style="position: sticky; top: 0; z-index: 1; background: {{g.bg}}; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); display: flex; justify-content: space-between; align-items: baseline; padding: 18px 20px 6px">
+<h2 class="disp" style="margin: 0; font-size: 16px; font-weight: 700">{{g.label}}</h2>
+<span class="tn" style="font-size: 13px; font-weight: 600; color: {{g.muted}}">{{g.total}}</span>
+</div>
+<sc-for list="{{g.items}}" as="tx" hint-placeholder-count="2">
+<div style="display: flex; align-items: center; gap: 12px; padding: 0 20px">
+<div style="width: 38px; height: 38px; flex: none; border-radius: 12px; background: {{tx.bg}}; color: {{tx.ink}}; display: flex; align-items: center; justify-content: center">
+<sc-if value="{{tx.isFood}}" hint-placeholder-val="{{ true }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2M7 2v20M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3zm0 0v7"></path></svg></sc-if>
+<sc-if value="{{tx.isFuel}}" hint-placeholder-val="{{ false }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18M3 22h12M3 10h12M15 13h2a2 2 0 0 1 2 2v3a1.5 1.5 0 0 0 3 0V9l-3-3"></path></svg></sc-if>
+<sc-if value="{{tx.isTransfer}}" hint-placeholder-val="{{ false }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3l4 4-4 4M21 7H7M7 21l-4-4 4-4M3 17h14"></path></svg></sc-if>
+<sc-if value="{{tx.isShop}}" hint-placeholder-val="{{ false }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4zM3 6h18M16 10a4 4 0 0 1-8 0"></path></svg></sc-if>
+<sc-if value="{{tx.isFee}}" hint-placeholder-val="{{ false }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M19 5 5 19"></path><circle cx="7" cy="7" r="2.5"></circle><circle cx="17" cy="17" r="2.5"></circle></svg></sc-if>
+</div>
+<div style="flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 11px 0; border-top: 1px solid {{tx.line}}">
+<div style="flex: 1; min-width: 0">
+<div style="font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{tx.title}}</div>
+<div style="font-size: 13px; color: {{tx.muted}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{tx.acc}}<sc-if value="{{tx.hasTag}}" hint-placeholder-val="{{ false }}"><span style="margin-left: 6px; color: {{tx.tagInk}}; font-weight: 700">#{{tx.tag}}</span></sc-if></div>
+</div>
+<div style="text-align: right; flex: none">
+<div class="tn" style="font-size: 15px; font-weight: 700; color: {{tx.amtColor}}">{{tx.amt}}</div>
+<div class="tn" style="font-size: 12px; color: {{tx.muted}}">{{tx.time}}</div>
+</div>
+</div>
+</div>
+</sc-for>
+</section>
+</sc-for>
+</div>
+
+<nav aria-label="Menu utama" style="position: absolute; z-index: 5; left: 14px; right: 14px; bottom: 16px; height: 64px; border-radius: 31px; background: {{t.dock}}; border: 1px solid {{t.dockBorder}}; backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 0 6px; box-sizing: border-box; box-shadow: 0 10px 30px {{t.dockShadow}}">
+<sc-for list="{{nav}}" as="n" hint-placeholder-count="5">
+<a href="{{n.href}}" aria-label="{{n.label}}" aria-current="{{n.current}}" style="margin: 7px 1px; border-radius: 24px; background: {{n.pill}}; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; text-decoration: none; color: {{n.color}}; font-size: 11px; font-weight: 700">
+<sc-if value="{{n.list}}" hint-placeholder-val="{{ false }}"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"></path></svg></sc-if>
+<sc-if value="{{n.budget}}" hint-placeholder-val="{{ false }}"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9v9z"></path><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"></path></svg></sc-if>
+<sc-if value="{{n.wallet}}" hint-placeholder-val="{{ false }}"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7H5a2 2 0 0 1 0-4h13v4"></path><path d="M3 5v14a2 2 0 0 0 2 2h15V7"></path><path d="M16 14h.01"></path></svg></sc-if>
+<sc-if value="{{n.bills}}" hint-placeholder-val="{{ false }}"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"></rect><path d="M16 2v4M8 2v4M3 10h18"></path></svg></sc-if>
+<sc-if value="{{n.report}}" hint-placeholder-val="{{ false }}"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path></svg></sc-if>
+<span>{{n.label}}</span>
+</a>
+</sc-for>
+</nav>
+
+<button onClick="{{openQuick}}" aria-label="Catat transaksi" style="position: absolute; z-index: 5; right: 20px; bottom: 94px; width: 62px; height: 62px; border-radius: 31px; border: 0; background: {{t.action}}; color: {{t.actionInk}}; box-shadow: 0 10px 28px {{t.glow}}; display: flex; align-items: center; justify-content: center">
+<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
+</button>
+
+<sc-if value="{{sheetOpen}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; z-index: 10; background: {{t.scrim}}; display: flex; flex-direction: column; justify-content: flex-end">
+<button onClick="{{closeSheet}}" aria-label="Tutup" style="flex: 1; border: 0; background: transparent"></button>
+<div role="dialog" aria-label="{{sheetTitle}}" style="background: {{t.sheet}}; border-radius: 30px 30px 0 0; padding: 8px 16px 18px; display: flex; flex-direction: column; gap: 12px">
+<div style="width: 40px; height: 5px; border-radius: 3px; background: {{t.hair}}; align-self: center"></div>
+<div style="display: flex; align-items: center; gap: 8px">
+<h2 class="disp" style="margin: 0; font-size: 19px; font-weight: 700; flex: 1">{{sheetTitle}}</h2>
+<sc-if value="{{isTemplate}}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; font-weight: 700; padding: 5px 10px; border-radius: 12px; background: {{t.gula}}; color: {{t.onPastel}}">Dari template</span></sc-if>
+<button onClick="{{closeSheet}}" aria-label="Tutup form" style="width: 40px; height: 40px; border-radius: 20px; border: 0; background: {{t.field}}; color: {{t.ink}}; display: flex; align-items: center; justify-content: center; padding: 0">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg>
+</button>
+</div>
+<label class="disp" style="display: flex; align-items: baseline; gap: 6px; padding: 2px 0 6px; border-bottom: 2px solid {{t.ink}}">
+<span style="font-size: 26px; font-weight: 700; color: {{t.muted}}">Rp</span>
+<input class="tn" aria-label="Nominal" inputMode="none" placeholder="0" value="{{amountFmt}}" onChange="{{onAmount}}" style="flex: 1; min-width: 0; border: 0; outline: none; background: transparent; color: {{t.ink}}; font-family: 'Bricolage Grotesque', system-ui, sans-serif; font-size: 44px; font-weight: 800; letter-spacing: -0.03em; padding: 0">
+</label>
+<div class="scroll" style="display: flex; gap: 6px; overflow-x: auto">
+<sc-for list="{{favCats}}" as="c" hint-placeholder-count="3">
+<button onClick="{{c.pick}}" style="flex: none; height: 34px; padding: 0 14px; border-radius: 17px; border: 0; background: {{c.bg}}; color: {{c.ink}}; font-size: 13px; font-weight: 700">{{c.label}}</button>
+</sc-for>
+</div>
+<div style="display: grid; grid-template-columns: 0.85fr 1.3fr 0.85fr; gap: 6px">
+<sc-for list="{{selects}}" as="sl" hint-placeholder-count="3">
+<button onClick="{{sl.open}}" aria-expanded="{{sl.open_}}" style="min-width: 0; height: 52px; border-radius: 14px; border: 2px solid {{sl.border}}; background: {{t.field}}; color: {{t.ink}}; padding: 0 8px 0 10px; display: flex; align-items: center; gap: 4px; text-align: left">
+<span style="flex: 1; min-width: 0"><span style="display: block; font-size: 11px; font-weight: 600; color: {{t.muted}}">{{sl.label}}</span><span style="display: block; font-size: 14px; font-weight: 700; color: {{sl.ink}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{sl.value}}</span></span>
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="m6 9 6 6 6-6"></path></svg>
+</button>
+</sc-for>
+</div>
+<input aria-label="Catatan" value="{{note}}" onChange="{{onNote}}" placeholder="Catatan (opsional)" style="height: 42px; border-radius: 14px; border: 0; background: {{t.field}}; color: {{t.ink}}; padding: 0 14px; font-size: 15px">
+
+<sc-if value="{{pickerOpen}}" hint-placeholder-val="{{ false }}">
+<div style="height: 262px; display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; align-items: center; justify-content: space-between">
+<span style="font-size: 14px; font-weight: 700">{{pickerTitle}}</span>
+<button onClick="{{closePicker}}" style="height: 32px; padding: 0 2px; border: 0; background: none; color: {{t.link}}; font-size: 13px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px">Kembali ke angka</button>
+</div>
+<sc-if value="{{pickerIsCal}}" hint-placeholder-val="{{ false }}">
+<div style="flex: 1; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; align-items: center; gap: 4px">
+<button onClick="{{calPrev}}" aria-label="Bulan sebelumnya" disabled="{{calPrevDisabled}}" style="width: 32px; height: 32px; border-radius: 16px; border: 0; background: transparent; color: {{calPrevInk}}; display: flex; align-items: center; justify-content: center; padding: 0"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg></button>
+<span class="disp" style="flex: 1; text-align: center; font-size: 15px; font-weight: 700">{{calTitle}}</span>
+<button onClick="{{calNext}}" aria-label="Bulan berikutnya" disabled="{{calNextDisabled}}" style="width: 32px; height: 32px; border-radius: 16px; border: 0; background: transparent; color: {{calNextInk}}; display: flex; align-items: center; justify-content: center; padding: 0"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg></button>
+</div>
+<div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); font-size: 12px; font-weight: 600; color: {{t.muted}}; text-align: center">
+<span>Sen</span><span>Sel</span><span>Rab</span><span>Kam</span><span>Jum</span><span>Sab</span><span>Min</span>
+</div>
+<div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-auto-rows: 26px; row-gap: 2px">
+<sc-for list="{{calCells}}" as="c" hint-placeholder-count="42">
+<button onClick="{{c.pick}}" disabled="{{c.disabled}}" aria-label="{{c.aria}}" class="tn" style="border: {{c.border}}; border-radius: 9px; background: {{c.bg}}; color: {{c.ink}}; font-size: 13px; font-weight: {{c.weight}}; padding: 0; width: 36px; justify-self: center; visibility: {{c.vis}}">{{c.label}}</button>
+</sc-for>
+</div>
+</div>
+</sc-if>
+<sc-if value="{{pickerIsList}}" hint-placeholder-val="{{ true }}">
+<div class="scroll" style="flex: 1; overflow-y: auto; display: flex; flex-direction: column">
+<sc-for list="{{pickerItems}}" as="o" hint-placeholder-count="6">
+<button onClick="{{o.pick}}" style="flex: none; min-height: 48px; border: 0; border-top: 1px solid {{o.line}}; background: transparent; color: {{o.ink}}; display: flex; align-items: center; gap: 10px; padding: 0 4px; text-align: left">
+<span style="width: 10px; height: 10px; border-radius: 5px; background: {{o.dot}}; flex: none"></span>
+<span style="flex: 1; font-size: 15px; font-weight: {{o.weight}}">{{o.label}}</span>
+<span class="tn" style="font-size: 13px; color: {{o.muted}}">{{o.sub}}</span>
+</button>
+</sc-for>
+</div>
+</sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{keypadOpen}}" hint-placeholder-val="{{ true }}">
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(4, 54px); gap: 6px">
+<sc-for list="{{keys}}" as="k" hint-placeholder-count="13">
+<button onClick="{{k.press}}" aria-label="{{k.aria}}" class="disp" style="grid-column: {{k.col}}; grid-row: {{k.row}}; border: 0; border-radius: 14px; background: {{k.bg}}; color: {{k.ink}}; font-size: 24px; font-weight: 700; display: flex; align-items: center; justify-content: center">
+<sc-if value="{{k.isBack}}" hint-placeholder-val="{{ false }}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 5H9l-6 7 6 7h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1z"></path><path d="m16 10-4 4m0-4 4 4"></path></svg></sc-if>
+<sc-if value="{{k.isText}}" hint-placeholder-val="{{ true }}">{{k.label}}</sc-if>
+</button>
+</sc-for>
+<button onClick="{{save}}" style="grid-column: 4; grid-row: 3 / span 2; border: 0; border-radius: 14px; background: {{saveBg}}; color: {{saveInk}}; font-size: 16px; font-weight: 800">Simpan</button>
+</div>
+</sc-if>
+</div>
+</div>
+</sc-if>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"jam":{"editor":"range","min":0,"max":23,"step":1,"default":19,"section":"Simulasi"},"gelap":{"editor":"boolean","default":false,"section":"Simulasi"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { date: 0, picker: null, period: 2, dark: null, showCalc: false, sheet: null, amount: '', note: '', cat: 'Makan & Minum', acc: 'Dana', added: [], dismissed: {} };
+  }
+  num(n) { return String(Math.abs(Math.round(n))).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+  theme(dark) {
+    const pastel = { rose: '#FFC6E3', ube: '#E2CCFF', pandan: '#B6EFEA', gula: '#FFD9C7', sky: '#CDF3DA', onPastel: '#3A2350',
+      action: 'linear-gradient(135deg, #8EE6E2 0%, #C9B6FF 55%, #FFB4DA 100%)', actionInk: '#2E1B42' };
+    return Object.assign({}, pastel, dark ? {
+      bg: '#1A1530', bgGrad: 'linear-gradient(160deg, #14222E 0%, #1C1733 45%, #2A1736 100%)', stick: 'rgba(30,24,52,.5)',
+      sheet: '#231C3A', field: '#2F2648', ink: '#F6EEFF', muted: '#B3A6C8', hair: 'rgba(246,238,255,.12)',
+      hatch: 'rgba(246,238,255,.24)', link: '#E2CCFF', inInk: '#9EEDE6', outInk: '#FFB4DA',
+      dock: 'rgba(48,38,78,.72)', dockBorder: 'rgba(246,238,255,.14)', dockInk: '#FFFFFF', dockMuted: 'rgba(246,238,255,.6)', dockShadow: 'rgba(4,3,15,.55)',
+      scrim: 'rgba(8,5,20,.6)', glass: 'rgba(255,255,255,.06)', disabled: 'rgba(246,238,255,.25)', glow: 'rgba(142,230,226,.3)'
+    } : {
+      bg: '#F6F3FB', bgGrad: 'linear-gradient(160deg, #E4F8F6 0%, #F3EFFD 40%, #FBEFF7 75%, #FFF3F1 100%)', stick: 'rgba(246,242,252,.55)',
+      sheet: '#FFFFFF', field: '#F4EEFB', ink: '#3A2350', muted: '#6D5D80', hair: 'rgba(58,35,80,.12)',
+      hatch: 'rgba(58,35,80,.2)', link: '#7A3DC0', inInk: '#14706A', outInk: '#B0306F',
+      dock: 'rgba(255,255,255,.7)', dockBorder: 'rgba(255,255,255,.95)', dockInk: '#3A2350', dockMuted: 'rgba(58,35,80,.55)', dockShadow: 'rgba(122,61,192,.18)',
+      scrim: 'rgba(58,35,80,.35)', glass: 'rgba(255,255,255,.55)', disabled: 'rgba(58,35,80,.25)', glow: 'rgba(201,182,255,.5)'
+    });
+  }
+  renderVals() {
+    const s = this.state;
+    const dark = s.dark === null ? !!this.props.gelap : s.dark;
+    const t = this.theme(dark);
+    const jam = this.props.jam ?? 19;
+    const num = (n) => this.num(n);
+    const pad = (n) => String(n).padStart(2, '0');
+
+    const periods = [
+      { label: '28 Sep – 27 Okt', tag: '2 periode lalu', income: 8500000, out: 8105000, days: [
+        { label: 'Selasa, 27 Okt', items: [
+          { title: 'Makan malam', time: '19.20', acc: 'Dana', amount: -27000, cat: 'Makan & Minum' },
+          { title: 'Netflix', time: '09.00', acc: 'Kartu Mandiri', amount: -54000, cat: 'Tagihan' },
+        ] },
+        { label: 'Senin, 26 Okt', items: [
+          { title: 'Bensin', time: '07.45', acc: 'Mandiri', amount: -50000, cat: 'Transport' },
+        ] },
+      ] },
+      { label: '28 Okt – 29 Nov', tag: 'Periode lalu', income: 8500000, out: 7912000, days: [
+        { label: 'Minggu, 29 Nov', items: [
+          { title: 'Makan malam', time: '19.05', acc: 'Dana', amount: -32000, cat: 'Makan & Minum' },
+          { title: 'Nonton bioskop', time: '15.30', acc: 'GoPay', amount: -55000, cat: 'Hiburan & Sosial', tag: 'date' },
+        ] },
+        { label: 'Sabtu, 28 Nov', items: [
+          { title: 'Laundry', time: '10.10', acc: 'OVO', amount: -40000, cat: 'Laundry' },
+        ] },
+      ] },
+      { label: '30 Nov – 27 Des', tag: 'Periode ini', income: 8500000, out: 3050000, current: true, days: [
+        { day: 0, items: [
+          { title: 'Makan siang', time: '12.40', acc: 'GoPay', amount: -35000, cat: 'Makan & Minum' },
+          { title: 'Kopi susu', time: '08.15', acc: 'ShopeePay', amount: -22000, cat: 'Makan & Minum' },
+        ] },
+        { day: 1, items: [
+          { title: 'Makan malam berdua', time: '20.10', acc: 'Dana', amount: -86000, cat: 'Makan & Minum', tag: 'date' },
+          { title: 'Top up GoPay', time: '17.30', acc: 'BCA ke GoPay', amount: 200000, cat: 'Transfer' },
+          { title: 'Biaya admin top up', time: '17.30', acc: 'BCA', amount: -1000, cat: 'Keuangan' },
+          { title: 'Makan siang', time: '12.05', acc: 'OVO', amount: -30000, cat: 'Makan & Minum' },
+        ] },
+        { day: 2, items: [
+          { title: 'Laundry', time: '18.20', acc: 'OVO', amount: -45000, cat: 'Laundry' },
+          { title: 'Bensin', time: '07.50', acc: 'Mandiri', amount: -50000, cat: 'Transport' },
+        ] },
+        { day: 3, items: [
+          { title: 'Indomaret', time: '21.15', acc: 'ShopeePay', amount: -64500, cat: 'Belanja' },
+          { title: 'Makan malam', time: '19.40', acc: 'Dana', amount: -25000, cat: 'Makan & Minum' },
+        ] },
+      ] },
+    ];
+    const pi = s.period ?? 2;
+    const per = periods[pi];
+    const DN = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+    const MN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    const MFULL = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+    const dayInfo = (ago) => {
+      const dt = new Date(2026, 11, 11 - ago);
+      const base = dt.getDate() + ' ' + MN[dt.getMonth()];
+      return {
+        short: ago === 0 ? 'Hari ini' : ago === 1 ? 'Kemarin' : base,
+        full: ago === 0 ? 'Hari ini' : ago === 1 ? 'Kemarin, ' + DN[dt.getDay()] + ' ' + base : DN[dt.getDay()] + ', ' + base
+      };
+    };
+    let days = per.days;
+    if (per.current) {
+      const keys = Array.from(new Set(per.days.map((x) => x.day).concat(s.added.map((x) => x.day)))).sort((a, b) => a - b);
+      days = keys.map((d) => {
+        const baseDay = per.days.find((x) => x.day === d);
+        return { label: dayInfo(d).full, items: s.added.filter((x) => x.day === d).concat(baseDay ? baseDay.items : []) };
+      });
+    }
+    const extra = s.added.reduce((a, x) => a + (-x.amount), 0);
+    const todayItems = s.added.filter((x) => x.day === 0).concat(periods[2].days[0].items);
+    const todaySpend = todayItems.reduce((a, x) => a + (-x.amount), 0);
+    const kindOf = (c) => c === 'Transport' ? 'fuel' : c === 'Transfer' ? 'transfer' : c === 'Keuangan' ? 'fee' : c === 'Makan & Minum' ? 'food' : 'shop';
+    const kindCol = { food: t.rose, fuel: t.sky, transfer: t.ube, shop: t.pandan, fee: t.gula };
+    const catColor = (c) => kindCol[kindOf(c)];
+    const groups = days.map((d) => {
+      const spent = d.items.reduce((a, x) => a + (x.cat !== 'Transfer' && x.amount < 0 ? -x.amount : 0), 0);
+      return {
+        label: d.label, total: '−' + num(spent), muted: t.muted, bg: t.stick,
+        items: d.items.map((x, i) => {
+          const k = kindOf(x.cat);
+          const isTr = x.cat === 'Transfer';
+          return {
+            title: x.title, acc: x.acc, time: x.time, line: i === 0 ? 'transparent' : t.hair, muted: t.muted,
+            bg: kindCol[k], ink: t.onPastel,
+            isFood: k === 'food', isFuel: k === 'fuel', isTransfer: k === 'transfer', isShop: k === 'shop', isFee: k === 'fee',
+            amt: isTr ? num(x.amount) : (x.amount < 0 ? '−' : '+') + num(x.amount),
+            amtColor: isTr ? t.muted : x.amount < 0 ? t.ink : t.inInk,
+            hasTag: !!x.tag, tag: x.tag || '', tagInk: t.link
+          };
+        })
+      };
+    });
+
+    const daily = 146200;
+    const safeLeft = daily - todaySpend;
+    const lapis = todayItems.slice().reverse().map((x, i) => ({
+      w: Math.max(2, Math.min(100, (-x.amount) / daily * 100)).toFixed(1) + '%',
+      bg: catColor(x.cat), delay: (i * 0.12) + 's'
+    }));
+
+    const templates = [
+      { id: 'sarapan', title: 'Sarapan', from: 6, to: 9, logged: true },
+      { id: 'siang', title: 'Makan siang', from: 11, to: 14, logged: true },
+      { id: 'malam', title: 'Makan malam', from: 18, to: 22, logged: false },
+    ];
+    const loggedNow = s.added.filter((x) => x.day === 0).map((x) => x.tpl);
+    const cand = templates.find((x) => jam >= x.from && jam < x.to && !x.logged && !loggedNow.includes(x.id) && !s.dismissed[x.id]);
+
+    const catList = ['Makan & Minum', 'Transport', 'Belanja', 'Laundry', 'Tagihan', 'Hiburan & Sosial', 'Kesehatan', 'Keluarga', 'Pendidikan', 'Tempat Tinggal', 'Keuangan'];
+    const accList = [['Dana', '72.000'], ['GoPay', '185.500'], ['OVO', '40.000'], ['ShopeePay', '118.000'], ['BCA', '2.150.000'], ['Mandiri', '1.020.000'], ['Danamon', '350.000'], ['Kartu Mandiri', 'sisa limit 3.755.000'], ['Paylater', 'sisa limit 650.000']];
+    const amountNum = parseInt(s.amount || '0', 10);
+
+    const navItems = [['Transaksi', 'list', 'Main.dc.html'], ['Anggaran', 'budget', 'Anggaran.dc.html'], ['Wallet', 'wallet', 'Wallet.dc.html'], ['Tagihan', 'bills', '#'], ['Laporan', 'report', '#']];
+    const nav = navItems.map((n, i) => ({ label: n[0], href: n[2], current: i === 0 ? 'page' : 'false', list: n[1] === 'list', budget: n[1] === 'budget', wallet: n[1] === 'wallet', bills: n[1] === 'bills', report: n[1] === 'report', color: i === 0 ? t.actionInk : t.dockMuted, pill: i === 0 ? t.action : 'transparent' }));
+
+    const calM = s.calM ?? 11;
+    const calCells = (() => {
+      const first = new Date(2026, calM, 1);
+      const lead = (first.getDay() + 6) % 7;
+      const count = new Date(2026, calM + 1, 0).getDate();
+      const today = new Date(2026, 11, 11);
+      const out = [];
+      for (let i = 0; i < 42; i++) {
+        const d = i - lead + 1;
+        if (d < 1 || d > count) { out.push({ label: '', vis: 'hidden', disabled: true, bg: 'transparent', ink: t.ink, border: '0', weight: 500, aria: '', pick: () => {} }); continue; }
+        const ago = Math.round((today - new Date(2026, calM, d)) / 86400000);
+        const future = ago < 0, sel = ago === (s.date || 0), isToday = ago === 0;
+        out.push({
+          label: String(d), vis: 'visible', disabled: future, aria: d + ' ' + MFULL[calM],
+          bg: sel ? t.action : 'transparent', ink: sel ? t.actionInk : future ? t.disabled : t.ink,
+          border: isToday && !sel ? '2px solid ' + t.ink : '0', weight: sel || isToday ? 800 : 500,
+          pick: () => { if (!future) this.setState({ date: ago, picker: null }); }
+        });
+      }
+      return out;
+    })();
+    const nowTime = pad(jam) + '.' + pad(5 + s.added.length * 7);
+    const isTpl = !!s.sheet && s.sheet !== 'quick';
+
+    return {
+      t, dark, light: !dark, themeLabel: dark ? 'Ganti ke mode terang' : 'Ganti ke mode gelap',
+      toggleDark: () => this.setState({ dark: !dark }),
+      budgetLeftFmt: num(2450000 - extra),
+      safeSign: safeLeft < 0 ? '−' : '', safeLeftNum: num(safeLeft), safeColor: safeLeft < 0 ? t.outInk : t.ink,
+      lapis, lapisAria: 'Terpakai ' + Math.min(100, Math.round(todaySpend / daily * 100)) + ' persen dari jatah hari ini',
+      todaySpendFmt: 'Rp' + num(todaySpend),
+      showCalc: s.showCalc, calcLabel: s.showCalc ? 'Tutup' : 'Rincian',
+      toggleCalc: () => this.setState({ showCalc: !s.showCalc }),
+      showSuggest: !!cand, suggest: { title: cand ? cand.title : '' },
+      dismissSuggest: () => this.setState({ dismissed: Object.assign({}, s.dismissed, { [cand.id]: true }) }),
+      openTemplate: () => this.setState({ date: 0, picker: null, sheet: 'tpl:' + cand.id, amount: '', note: cand.title, cat: 'Makan & Minum', acc: 'Dana' }),
+      openQuick: () => this.setState({ date: 0, picker: null, sheet: 'quick', amount: '', note: '', cat: 'Makan & Minum', acc: 'Dana' }),
+      closeSheet: () => this.setState({ sheet: null }),
+      groups, nav,
+      period: { label: per.label, tag: per.tag, inNum: num(per.income), outNum: num(per.out + (per.current ? extra : 0)) },
+      prevDisabled: pi === 0, nextDisabled: pi === 2, notCurrent: pi !== 2,
+      prevColor: pi === 0 ? t.disabled : t.ink, nextColor: pi === 2 ? t.disabled : t.ink,
+      prevPeriod: () => pi > 0 && this.setState({ period: pi - 1 }),
+      nextPeriod: () => pi < 2 && this.setState({ period: pi + 1 }),
+      toCurrent: () => this.setState({ period: 2 }),
+      sheetOpen: !!s.sheet, isTemplate: isTpl,
+      sheetTitle: isTpl ? s.note || 'Catat' : 'Catat pengeluaran',
+      amountFmt: s.amount ? String(amountNum).replace(/\B(?=(\d{3})+(?!\d))/g, '.') : '',
+      onAmount: (e) => this.setState({ amount: e.target.value.replace(/\D/g, '').slice(0, 10) }),
+      note: s.note, onNote: (e) => this.setState({ note: e.target.value }),
+      selects: [
+        { label: 'Tanggal', value: dayInfo(s.date || 0).short, ink: s.date ? t.outInk : t.ink, border: s.picker === 'date' ? t.ink : 'transparent', open_: s.picker === 'date',
+          open: () => this.setState({ picker: s.picker === 'date' ? null : 'date', calM: new Date(2026, 11, 11 - (s.date || 0)).getMonth() }) },
+        { label: 'Kategori', value: s.cat, ink: t.ink, border: s.picker === 'cat' ? t.ink : 'transparent', open_: s.picker === 'cat',
+          open: () => this.setState({ picker: s.picker === 'cat' ? null : 'cat' }) },
+        { label: 'Akun', value: s.acc, ink: t.ink, border: s.picker === 'acc' ? t.ink : 'transparent', open_: s.picker === 'acc',
+          open: () => this.setState({ picker: s.picker === 'acc' ? null : 'acc' }) },
+      ],
+      closePicker: () => this.setState({ picker: null }),
+      pickerOpen: !!s.picker, keypadOpen: !s.picker,
+      pickerTitle: s.picker === 'acc' ? 'Pilih akun' : s.picker === 'date' ? 'Pilih tanggal' : 'Pilih kategori',
+      pickerIsCal: s.picker === 'date', pickerIsList: !!s.picker && s.picker !== 'date',
+      calTitle: MFULL[calM] + ' 2026',
+      calPrevDisabled: calM <= 10, calNextDisabled: calM >= 11,
+      calPrevInk: calM <= 10 ? t.disabled : t.ink, calNextInk: calM >= 11 ? t.disabled : t.ink,
+      calPrev: () => this.setState({ calM: Math.max(10, calM - 1) }),
+      calNext: () => this.setState({ calM: Math.min(11, calM + 1) }),
+      calCells,
+      pickerItems: (s.picker === 'acc' ? accList : catList).map((o, i) => {
+        const label = Array.isArray(o) ? o[0] : o;
+        const on = label === (s.picker === 'acc' ? s.acc : s.cat);
+        return { label, sub: Array.isArray(o) ? o[1] : '', weight: on ? 800 : 500,
+          dot: on ? t.ink : (s.picker === 'acc' ? 'transparent' : catColor(label)),
+          ink: t.ink, muted: t.muted, line: i === 0 ? 'transparent' : t.hair,
+          pick: () => this.setState(s.picker === 'acc' ? { acc: label, picker: null } : { cat: label, picker: null }) };
+      }),
+      favCats: ['Makan & Minum', 'Transport', 'Belanja'].map((c) => {
+        const on = c === s.cat;
+        return { label: c, pick: () => this.setState({ cat: c }), bg: on ? catColor(c) : t.field, ink: on ? t.onPastel : t.ink };
+      }),
+      keys: ['1','2','3','4','5','6','7','8','9','000','0','back','C'].map((k, i) => {
+        const isBack = k === 'back', isClear = k === 'C';
+        return {
+          label: k, isBack, isText: !isBack, aria: isBack ? 'Hapus satu angka' : isClear ? 'Hapus semua' : k,
+          col: isBack || isClear ? '4' : k === '0' ? '2 / span 2' : String((i % 3) + 1), row: isBack ? 1 : isClear ? 2 : Math.floor(i / 3) + 1,
+          bg: isBack || isClear ? t.rose : t.field, ink: isBack || isClear ? t.onPastel : t.ink,
+          press: () => {
+            const cur = s.amount || '';
+            const next = isClear ? '' : isBack ? cur.slice(0, -1) : (cur + k).replace(/^0+/, '').slice(0, 10);
+            this.setState({ amount: next });
+          }
+        };
+      }),
+      saveBg: amountNum > 0 ? t.action : t.field, saveInk: amountNum > 0 ? t.actionInk : t.disabled,
+      save: () => {
+        if (!(amountNum > 0)) return;
+        const tpl = isTpl ? s.sheet.slice(4) : null;
+        this.setState({
+          sheet: null, amount: '', period: 2,
+          added: [{ title: s.note || s.cat, time: s.date ? 'dicatat nanti' : nowTime, acc: s.acc, amount: -amountNum, cat: s.cat, tpl, day: s.date || 0 }].concat(s.added)
+        });
+      }
+    };
+  }
+}
+</script>
+</body>
+</html>

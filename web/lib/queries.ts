@@ -1,0 +1,80 @@
+"use client";
+
+import { QueryClient, useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { api, ApiError } from "./api";
+import type { Account, Category, Home, NetWorth, Period, Txn } from "./types";
+
+export function makeQueryClient() {
+  return new QueryClient({
+    defaultOptions: {
+      queries: {
+        staleTime: 30_000,
+        retry: (count, err) => !(err instanceof ApiError && err.status >= 400 && err.status < 500) && count < 2,
+      },
+    },
+  });
+}
+
+export const keys = {
+  home: ["finance", "home"] as const,
+  accounts: ["finance", "accounts"] as const,
+  categories: ["finance", "categories"] as const,
+  period: (around: string) => ["finance", "period", around] as const,
+  transactions: (period: string) => ["finance", "transactions", period] as const,
+};
+
+export function useHome() {
+  return useQuery({ queryKey: keys.home, queryFn: ({ signal }) => api<Home>("/finance/home", { signal }) });
+}
+
+export function useAccounts() {
+  return useQuery({
+    queryKey: keys.accounts,
+    queryFn: ({ signal }) => api<{ accounts: Account[]; totals: NetWorth }>("/finance/accounts", { signal }),
+  });
+}
+
+export function useCategories() {
+  return useQuery({
+    queryKey: keys.categories,
+    queryFn: ({ signal }) => api<{ categories: Category[] }>("/finance/categories", { signal }),
+    staleTime: 5 * 60_000,
+  });
+}
+
+export function usePeriod(around: string | null) {
+  return useQuery({
+    queryKey: keys.period(around ?? ""),
+    queryFn: ({ signal }) => api<Period>(`/finance/periods?around=${around}`, { signal }),
+    enabled: !!around,
+    staleTime: Infinity,
+  });
+}
+
+type TxnPage = { transactions: Txn[]; next_cursor: string | null };
+
+export function useTransactions(period: string | undefined) {
+  return useInfiniteQuery({
+    queryKey: keys.transactions(period ?? ""),
+    queryFn: ({ signal, pageParam }) =>
+      api<TxnPage>(
+        `/finance/transactions?period=${period}&limit=50${pageParam ? `&cursor=${encodeURIComponent(pageParam)}` : ""}`,
+        { signal },
+      ),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.next_cursor,
+    enabled: !!period,
+  });
+}
+
+export function refreshAfterMoneyChange(qc: QueryClient) {
+  for (const key of [keys.home, keys.accounts, ["finance", "transactions"]]) {
+    qc.invalidateQueries({ queryKey: key });
+  }
+}
+
+declare module "@tanstack/react-query" {
+  interface Register {
+    defaultError: ApiError;
+  }
+}

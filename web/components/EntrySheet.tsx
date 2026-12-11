@@ -1,0 +1,216 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { api, ApiError, newKey } from "@/lib/api";
+import type { Account, Category, Txn } from "@/lib/types";
+import { dayShort, num, shortDate } from "@/lib/format";
+import { Sheet } from "./Sheet";
+import { AmountDisplay, Keypad } from "./Keypad";
+import { Calendar } from "./Calendar";
+import { ChevronDown } from "./Icons";
+import { swatch } from "./CategoryBadge";
+import { accountSub, leafCategories } from "@/lib/categories";
+
+
+type Kind = "expense" | "income";
+type Picker = null | "date" | "cat" | "acc";
+
+export function EntrySheet({ today, accounts, categories, favorites, defaultAccountId, editing, onClose, onSaved }: {
+  today: string;
+  accounts: Account[];
+  categories: Category[];
+  favorites: Category[];
+  defaultAccountId: string | null;
+  editing?: Txn;
+  onClose: () => void;
+  onSaved: (msg: string) => void;
+}) {
+  const active = accounts.filter((a) => !a.archived);
+  const [kind, setKind] = useState<Kind>(editing?.kind === "income" ? "income" : "expense");
+  const [digits, setDigits] = useState(editing ? String(Math.abs(editing.amount)) : "");
+  const [date, setDate] = useState(editing?.txn_date ?? today);
+  const [catId, setCatId] = useState<string | null>(editing?.category_id ?? favorites[0]?.id ?? null);
+  const [accId, setAccId] = useState<string | null>(
+    editing?.account_id ?? (defaultAccountId && active.some((a) => a.id === defaultAccountId) ? defaultAccountId : active[0]?.id ?? null),
+  );
+  const [note, setNote] = useState(editing?.note ?? "");
+  const [picker, setPicker] = useState<Picker>(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [idemKey] = useState(newKey);
+
+  const cats = useMemo(() => leafCategories(categories, kind), [categories, kind]);
+  const cat = cats.find((c) => c.id === catId) ?? null;
+  const acc = active.find((a) => a.id === accId) ?? null;
+  const amount = parseInt(digits || "0", 10);
+  const favs = kind === "expense" ? favorites : cats.slice(0, 3);
+
+  const switchKind = (k: Kind) => {
+    setKind(k);
+    const list = leafCategories(categories, k);
+    setCatId((k === "expense" ? favorites[0]?.id : list[0]?.id) ?? null);
+  };
+
+  const save = async () => {
+    if (!(amount > 0) || !acc || !cat) {
+      setError(!acc ? "Pilih akun dulu." : !cat ? "Pilih kategori dulu." : "Isi nominalnya dulu.");
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    const signedAmount = kind === "expense" ? -amount : amount;
+    try {
+      if (editing) {
+        await api(`/finance/transactions/${editing.id}`, {
+          method: "PATCH",
+          body: { account_id: acc.id, txn_date: date, amount: signedAmount, category_id: cat.id, note },
+        });
+        onSaved("Perubahan disimpan");
+      } else {
+        await api("/finance/transactions", {
+          method: "POST",
+          idempotencyKey: idemKey,
+          body: { account_id: acc.id, txn_date: date, amount: signedAmount, kind, category_id: cat.id, note },
+        });
+        onSaved(kind === "expense" ? `Pengeluaran Rp${num(amount)} dicatat` : `Pemasukan Rp${num(amount)} dicatat`);
+      }
+    } catch (e) {
+      setError(e instanceof ApiError ? Object.values(e.fields)[0] ?? e.message : String(e));
+      setSaving(false);
+    }
+  };
+
+  const remove = async () => {
+    if (!editing) return;
+    setSaving(true);
+    try {
+      await api(`/finance/transactions/${editing.id}`, { method: "DELETE" });
+      onSaved("Transaksi dihapus");
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : String(e));
+      setSaving(false);
+    }
+  };
+
+  const selects = [
+    { key: "date" as const, label: "Tanggal", value: dayShort(date, today), warn: date !== today },
+    { key: "cat" as const, label: "Kategori", value: cat?.name ?? "Pilih" },
+    { key: "acc" as const, label: "Akun", value: acc?.name ?? "Pilih" },
+  ];
+
+  const title = editing ? "Ubah transaksi" : kind === "expense" ? "Catat pengeluaran" : "Catat pemasukan";
+
+  return (
+    <Sheet title={title} onClose={onClose}>
+      <div style={{ display: "flex", gap: 6 }} role="group" aria-label="Jenis transaksi">
+        {(["expense", "income"] as Kind[]).map((k) => (
+          <button key={k} className="chip" aria-pressed={kind === k} onClick={() => switchKind(k)}
+            style={{ background: kind === k ? (k === "expense" ? "var(--rose)" : "var(--pandan)") : "var(--field)" }}>
+            {k === "expense" ? "Pengeluaran" : "Pemasukan"}
+          </button>
+        ))}
+      </div>
+
+      <AmountDisplay digits={digits} />
+
+      <div className="scroll" style={{ display: "flex", gap: 6, overflowX: "auto" }}>
+        {favs.map((c) => (
+          <button key={c.id} className="chip" aria-pressed={c.id === catId} onClick={() => setCatId(c.id)}
+            style={{ background: c.id === catId ? swatch(c.color) : "var(--field)" }}>
+            {c.name}
+          </button>
+        ))}
+      </div>
+
+      <div style={{ display: "grid", gridTemplateColumns: "0.85fr 1.3fr 0.85fr", gap: 6 }}>
+        {selects.map((s) => (
+          <button key={s.key} className="select-btn" aria-expanded={picker === s.key} onClick={() => setPicker(picker === s.key ? null : s.key)}>
+            <span style={{ flex: 1, minWidth: 0 }}>
+              <span className="lbl">{s.label}</span>
+              <span className="val" style={{ color: s.warn ? "var(--out-ink)" : undefined }}>{s.value}</span>
+            </span>
+            <ChevronDown />
+          </button>
+        ))}
+      </div>
+
+      <input className="field" aria-label="Catatan" placeholder="Catatan (opsional)" value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} />
+
+      {error && <div className="field-error" role="alert">{error}</div>}
+
+      {picker ? (
+        <div style={{ minHeight: 262, display: "flex", flexDirection: "column", gap: 6 }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+            <span style={{ fontSize: 14, fontWeight: 700 }}>
+              {picker === "date" ? "Pilih tanggal" : picker === "cat" ? "Pilih kategori" : "Pilih akun"}
+            </span>
+            <button className="link-btn" onClick={() => setPicker(null)}>Kembali ke angka</button>
+          </div>
+          {picker === "date" && <Calendar value={date} today={today} onPick={(d) => { setDate(d); setPicker(null); }} />}
+          {picker !== "date" && (
+            <div className="scroll" style={{ maxHeight: 280, overflowY: "auto", display: "flex", flexDirection: "column" }}>
+              {(picker === "cat" ? cats : active).map((o, i) => {
+                const on = o.id === (picker === "cat" ? catId : accId);
+                const dot = on ? "var(--ink)" : picker === "cat" ? swatch((o as Category).color) : "transparent";
+                return (
+                  <button key={o.id} onClick={() => { if (picker === "cat") setCatId(o.id); else setAccId(o.id); setPicker(null); }}
+                    style={{ flex: "none", minHeight: 48, border: 0, borderTop: i ? "1px solid var(--hair)" : 0, background: "transparent", display: "flex", alignItems: "center", gap: 10, padding: "0 4px", textAlign: "left" }}>
+                    <span style={{ width: 10, height: 10, borderRadius: 5, background: dot, flex: "none" }} />
+                    <span style={{ flex: 1, fontSize: 15, fontWeight: on ? 800 : 500 }}>{o.name}</span>
+                    {picker === "acc" && <span className="tn" style={{ fontSize: 13, color: "var(--muted)" }}>{accountSub(o as Account)}</span>}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      ) : (
+        <Keypad value={digits} onChange={setDigits} onSave={save} canSave={amount > 0} saving={saving} />
+      )}
+
+      {editing && (
+        confirmDelete ? (
+          <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+            <span style={{ flex: 1, fontSize: 14 }}>Hapus transaksi {shortDate(editing.txn_date)} ini?</span>
+            <button className="chip" onClick={() => setConfirmDelete(false)}>Batal</button>
+            <button className="chip" style={{ background: "var(--rose)", color: "var(--on-pastel)" }} onClick={remove} disabled={saving}>Hapus</button>
+          </div>
+        ) : (
+          <button className="link-btn" style={{ alignSelf: "center", color: "var(--out-ink)" }} onClick={() => setConfirmDelete(true)}>Hapus transaksi</button>
+        )
+      )}
+    </Sheet>
+  );
+}
+
+/** Transfers, opening balances and adjustments can't be edited, only removed and re-entered. */
+export function ReadOnlySheet({ txn, onClose, onSaved }: { txn: Txn; onClose: () => void; onSaved: (msg: string) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const label = txn.kind === "transfer" ? "Transfer" : txn.kind === "opening" ? "Saldo awal" : "Koreksi saldo";
+  const remove = async () => {
+    setBusy(true);
+    try {
+      await api(`/finance/transactions/${txn.id}`, { method: "DELETE" });
+      onSaved(`${label} dihapus`);
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : String(e));
+      setBusy(false);
+    }
+  };
+  return (
+    <Sheet title={label} onClose={onClose}>
+      <div className="disp tn" style={{ fontSize: 40, fontWeight: 800, letterSpacing: "-0.03em" }}>Rp{num(txn.amount)}</div>
+      <p style={{ margin: 0, fontSize: 15, color: "var(--muted)", lineHeight: 1.5 }}>
+        {txn.kind === "transfer" ? `${txn.from_account_name} ke ${txn.account_name}` : txn.account_name}, {shortDate(txn.txn_date)}.
+        {" "}{label} tidak bisa diubah. Hapus lalu catat ulang kalau ada yang salah
+        {txn.kind === "transfer" ? "; biaya adminnya ikut terhapus." : "."}
+      </p>
+      {error && <div className="field-error" role="alert">{error}</div>}
+      <button className="primary-btn" style={{ background: "var(--rose)", color: "var(--on-pastel)" }} onClick={remove} disabled={busy}>
+        Hapus {label.toLowerCase()}
+      </button>
+    </Sheet>
+  );
+}
