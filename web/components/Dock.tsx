@@ -16,6 +16,7 @@ export function Dock() {
   const path = usePathname();
   return (
     <nav aria-label="Menu utama" className="dock">
+      <span className="dock-brand disp" aria-hidden="true">Super App</span>
       {items.map(({ href, label, Icon }) => (
         <Link key={href} href={href} aria-current={path === href ? "page" : undefined}>
           <Icon />

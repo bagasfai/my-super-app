@@ -59,87 +59,94 @@ export default function AnggaranPage() {
         </div>
       )}
 
-      {per && (
-        <div style={{ display: "flex", alignItems: "center", gap: 4, padding: "6px 12px 0" }}>
-          <button className="icon-btn" aria-label="Periode sebelumnya" disabled={!per.prev} onClick={() => per.prev && setAround(per.prev)}><ChevronLeft /></button>
-          <div style={{ flex: 1, textAlign: "center" }}>
-            <div className="disp tn" style={{ fontSize: 17, fontWeight: 700 }}>{periodLabel(per.start, per.end)}</div>
-            <div style={{ fontSize: 13, color: "var(--muted)" }}>
-              {per.is_current ? `Periode ini, hari ke-${day} dari ${days}` : `${b?.plan ? b.plan.name : "Tanpa rencana"}, sudah selesai`}
+      <div className="desk">
+        <div className="desk-aside">
+          {per && (
+            <div style={{ display: "flex", alignItems: "center", gap: 4, padding: "6px 12px 0" }}>
+              <button className="icon-btn" aria-label="Periode sebelumnya" disabled={!per.prev} onClick={() => per.prev && setAround(per.prev)}><ChevronLeft /></button>
+              <div style={{ flex: 1, textAlign: "center" }}>
+                <div className="disp tn" style={{ fontSize: 17, fontWeight: 700 }}>{periodLabel(per.start, per.end)}</div>
+                <div style={{ fontSize: 13, color: "var(--muted)" }}>
+                  {per.is_current ? `Periode ini, hari ke-${day} dari ${days}` : `${b?.plan ? b.plan.name : "Tanpa rencana"}, sudah selesai`}
+                </div>
+              </div>
+              <button className="icon-btn" aria-label="Periode berikutnya" disabled={!per.next} onClick={() => per.next && setAround(per.is_current ? null : per.next)}><ChevronRight /></button>
             </div>
-          </div>
-          <button className="icon-btn" aria-label="Periode berikutnya" disabled={!per.next} onClick={() => per.next && setAround(per.is_current ? null : per.next)}><ChevronRight /></button>
-        </div>
-      )}
+          )}
 
-      {b && !b.plan && (
-        <div className="empty">
-          <p>{b.plans.length === 0
-            ? "Belum ada rencana anggaran. Buat satu, misalnya Normal, lalu isi jatah per kategori."
-            : "Periode ini belum pakai rencana. Pilih rencana yang mau dipakai."}</p>
-          <button onClick={() => setSheet("plan")}>{b.plans.length === 0 ? "Buat rencana" : "Pilih rencana"}</button>
-        </div>
-      )}
-
-      {b && b.plan && (
-        <section style={{ padding: "12px 20px 0" }}>
-          <h2 style={{ margin: 0, fontSize: 15, fontWeight: 600 }}>
-            {per?.is_current ? `Sisa anggaran untuk ${daysLeft} hari` : "Sisa anggaran di akhir periode"}
-          </h2>
-          <div className="disp tn" style={{ marginTop: 2, display: "flex", alignItems: "baseline", gap: 4, letterSpacing: "-0.035em", lineHeight: 1, color: left < 0 ? "var(--out-ink)" : undefined }}>
-            <span style={{ fontSize: 26, fontWeight: 700 }}>{minus(left)}Rp</span>
-            <span style={{ fontSize: 56, fontWeight: 800 }}>{num(left)}</span>
-          </div>
-          <div className="budget-meter" role="img"
-            aria-label={`Terpakai ${Math.round(usedShare * 100)} persen, waktu berjalan ${Math.round(pace * 100)} persen`}>
-            <span>Terpakai</span>
-            <div className="meter-track"><div className="seg" style={{ width: `${Math.min(100, usedShare * 100).toFixed(1)}%`, background: "var(--action)" }} /></div>
-            <span className="tn">{Math.round(usedShare * 100)}%</span>
-            <span>Waktu</span>
-            <div className="meter-track"><div className="seg" style={{ width: `${(pace * 100).toFixed(1)}%`, background: "var(--hatch)", animationDelay: ".15s" }} /></div>
-            <span className="tn">{Math.round(pace * 100)}%</span>
-          </div>
-          <p className="tn" style={{ margin: "10px 0 0", fontSize: 14, lineHeight: 1.45, color: "var(--muted)" }}>
-            Keluar {num(b.spent)} dari {num(b.total)}
-            {per?.is_current ? (usedShare > pace + 0.05 ? ", lebih cepat dari waktu." : ", masih di belakang waktu.") : "."}
-            {b.unbudgeted > 0 && <> Ada {num(b.unbudgeted)} di luar anggaran, dari kategori yang belum masuk baris mana pun.</>}
-          </p>
-        </section>
-      )}
-
-      {b && b.plan && b.lines.length === 0 && (
-        <div className="empty">
-          <p>Rencana {b.plan.name} masih kosong. Tambah baris pertama, misalnya Makan dengan kategori Makan & Minum.</p>
-          <button onClick={() => setSheet("new-line")}>Tambah baris</button>
-        </div>
-      )}
-
-      {b && b.plan && [
-        { label: "Rutin", items: routine, note: "Dipakai sedikit-sedikit. Sisanya dipesan dulu dari saldo, jadi ikut mengurangi Aman dipakai hari ini." },
-        { label: "Fleksibel", items: flexible, note: "Batas per kategori, tidak dipesan dari saldo. Garis putus-putus = posisi hari ini." },
-      ].filter((g) => g.items.length > 0).map((g) => (
-        <section key={g.label} style={{ marginTop: 10 }}>
-          <div className="stick-head" style={{ flexDirection: "column", alignItems: "stretch", padding: "16px 20px 8px" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
-              <h2 className="disp">{g.label}</h2>
-              <span className="tn">sisa {minus(sum(g.items))}{num(sum(g.items))}</span>
+          {b && !b.plan && (
+            <div className="empty">
+              <p>{b.plans.length === 0
+                ? "Belum ada rencana anggaran. Buat satu, misalnya Normal, lalu isi jatah per kategori."
+                : "Periode ini belum pakai rencana. Pilih rencana yang mau dipakai."}</p>
+              <button onClick={() => setSheet("plan")}>{b.plans.length === 0 ? "Buat rencana" : "Pilih rencana"}</button>
             </div>
-            <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 2 }}>{g.note}</div>
-          </div>
-          <div style={{ display: "flex", flexDirection: "column", gap: 6, padding: "2px 14px 0" }}>
-            {g.items.map((l) => (
-              <LineCard key={l.id} l={l} pace={per?.is_current ? pace : 1}
-                color={lineColor(l, colorIndex.get(l.id) ?? 0, categories)} onOpen={() => setSheet(l)} />
-            ))}
-          </div>
-        </section>
-      ))}
+          )}
 
-      {b && b.plan && b.lines.length > 0 && (
-        <div style={{ padding: "22px 20px 0", textAlign: "center" }}>
-          <button className="ghost-btn" onClick={() => setSheet("new-line")}>Tambah baris</button>
+          {b && b.plan && (
+            <section style={{ padding: "12px 20px 0" }}>
+              <h2 style={{ margin: 0, fontSize: 15, fontWeight: 600 }}>
+                {per?.is_current ? `Sisa anggaran untuk ${daysLeft} hari` : "Sisa anggaran di akhir periode"}
+              </h2>
+              <div className="disp tn" style={{ marginTop: 2, display: "flex", alignItems: "baseline", gap: 4, letterSpacing: "-0.035em", lineHeight: 1, color: left < 0 ? "var(--out-ink)" : undefined }}>
+                <span style={{ fontSize: 26, fontWeight: 700 }}>{minus(left)}Rp</span>
+                <span style={{ fontSize: 56, fontWeight: 800 }}>{num(left)}</span>
+              </div>
+              <div className="budget-meter" role="img"
+                aria-label={`Terpakai ${Math.round(usedShare * 100)} persen, waktu berjalan ${Math.round(pace * 100)} persen`}>
+                <span>Terpakai</span>
+                <div className="meter-track"><div className="seg" style={{ width: `${Math.min(100, usedShare * 100).toFixed(1)}%`, background: "var(--action)" }} /></div>
+                <span className="tn">{Math.round(usedShare * 100)}%</span>
+                <span>Waktu</span>
+                <div className="meter-track"><div className="seg" style={{ width: `${(pace * 100).toFixed(1)}%`, background: "var(--hatch)", animationDelay: ".15s" }} /></div>
+                <span className="tn">{Math.round(pace * 100)}%</span>
+              </div>
+              <p className="tn" style={{ margin: "10px 0 0", fontSize: 14, lineHeight: 1.45, color: "var(--muted)" }}>
+                Keluar {num(b.spent)} dari {num(b.total)}
+                {per?.is_current ? (usedShare > pace + 0.05 ? ", lebih cepat dari waktu." : ", masih di belakang waktu.") : "."}
+                {b.unbudgeted > 0 && <> Ada {num(b.unbudgeted)} di luar anggaran, dari kategori yang belum masuk baris mana pun.</>}
+              </p>
+            </section>
+          )}
+
         </div>
-      )}
+        <div className="desk-main">
+          {b && b.plan && b.lines.length === 0 && (
+            <div className="empty">
+              <p>Rencana {b.plan.name} masih kosong. Tambah baris pertama, misalnya Makan dengan kategori Makan & Minum.</p>
+              <button onClick={() => setSheet("new-line")}>Tambah baris</button>
+            </div>
+          )}
+
+          {b && b.plan && [
+            { label: "Rutin", items: routine, note: "Dipakai sedikit-sedikit. Sisanya dipesan dulu dari saldo, jadi ikut mengurangi Aman dipakai hari ini." },
+            { label: "Fleksibel", items: flexible, note: "Batas per kategori, tidak dipesan dari saldo. Garis putus-putus = posisi hari ini." },
+          ].filter((g) => g.items.length > 0).map((g) => (
+            <section key={g.label} style={{ marginTop: 10 }}>
+              <div className="stick-head" style={{ flexDirection: "column", alignItems: "stretch", padding: "16px 20px 8px" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
+                  <h2 className="disp">{g.label}</h2>
+                  <span className="tn">sisa {minus(sum(g.items))}{num(sum(g.items))}</span>
+                </div>
+                <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 2 }}>{g.note}</div>
+              </div>
+              <div style={{ display: "flex", flexDirection: "column", gap: 6, padding: "2px 14px 0" }}>
+                {g.items.map((l) => (
+                  <LineCard key={l.id} l={l} pace={per?.is_current ? pace : 1}
+                    color={lineColor(l, colorIndex.get(l.id) ?? 0, categories)} onOpen={() => setSheet(l)} />
+                ))}
+              </div>
+            </section>
+          ))}
+
+          {b && b.plan && b.lines.length > 0 && (
+            <div style={{ padding: "22px 20px 0", textAlign: "center" }}>
+              <button className="ghost-btn" onClick={() => setSheet("new-line")}>Tambah baris</button>
+            </div>
+          )}
+
+        </div>
+      </div>
 
       {sheet === "plan" && b && <PlanSheet budget={b} onClose={() => setSheet(null)} onSaved={saved} />}
       {sheet && sheet !== "plan" && b?.plan && (

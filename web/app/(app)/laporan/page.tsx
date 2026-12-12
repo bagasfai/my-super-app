@@ -33,122 +33,128 @@ export default function LaporanPage() {
         </div>
       )}
 
-      {per && r && (
-        <div style={{ display: "flex", alignItems: "center", gap: 4, padding: "6px 12px 0" }}>
-          <button className="icon-btn" aria-label="Periode sebelumnya" disabled={!per.prev} onClick={() => per.prev && setAround(per.prev)}><ChevronLeft /></button>
-          <div style={{ flex: 1, textAlign: "center" }}>
-            <div className="disp tn" style={{ fontSize: 17, fontWeight: 700 }}>{periodLabel(per.start, per.end)}</div>
-            <div style={{ fontSize: 13, color: "var(--muted)" }}>
-              {per.is_current ? `Periode ini, hari ke-${r.day} dari ${r.days}` : "Sudah selesai"}
+      <div className="desk">
+        <div className="desk-aside">
+          {per && r && (
+            <div style={{ display: "flex", alignItems: "center", gap: 4, padding: "6px 12px 0" }}>
+              <button className="icon-btn" aria-label="Periode sebelumnya" disabled={!per.prev} onClick={() => per.prev && setAround(per.prev)}><ChevronLeft /></button>
+              <div style={{ flex: 1, textAlign: "center" }}>
+                <div className="disp tn" style={{ fontSize: 17, fontWeight: 700 }}>{periodLabel(per.start, per.end)}</div>
+                <div style={{ fontSize: 13, color: "var(--muted)" }}>
+                  {per.is_current ? `Periode ini, hari ke-${r.day} dari ${r.days}` : "Sudah selesai"}
+                </div>
+              </div>
+              <button className="icon-btn" aria-label="Periode berikutnya" disabled={!per.next} onClick={() => per.next && setAround(per.is_current ? null : per.next)}><ChevronRight /></button>
             </div>
-          </div>
-          <button className="icon-btn" aria-label="Periode berikutnya" disabled={!per.next} onClick={() => per.next && setAround(per.is_current ? null : per.next)}><ChevronRight /></button>
+          )}
+
+          {tags.length > 0 && (
+            <div className="report-filter" role="group" aria-label="Sembunyikan tag">
+              <span>Tanpa</span>
+              {tags.map((t) => {
+                const on = hidden.includes(t.id);
+                return (
+                  <button key={t.id} className="chip" aria-pressed={on}
+                    onClick={() => setHidden(on ? hidden.filter((x) => x !== t.id) : [...hidden, t.id])}
+                    style={on ? { background: "var(--ink)", color: "var(--sheet)" } : undefined}>
+                    #{t.name}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {empty && (
+            <div className="empty">
+              <p>Belum ada pemasukan atau pengeluaran di periode ini. Laporan terisi begitu transaksi pertama dicatat.</p>
+            </div>
+          )}
+
+          {r && !empty && (
+            <section style={{ padding: "14px 20px 0" }}>
+              <h2 style={{ margin: 0, fontSize: 15, fontWeight: 600 }}>
+                {per?.is_current ? `Keluar sampai hari ke-${r.day}` : "Keluar selama periode ini"}
+              </h2>
+              <div className="disp tn" style={{ marginTop: 2, display: "flex", alignItems: "baseline", gap: 4, letterSpacing: "-0.035em", lineHeight: 1 }}>
+                <span style={{ fontSize: 26, fontWeight: 700 }}>Rp</span>
+                <span style={{ fontSize: 56, fontWeight: 800 }}>{num(r.expense)}</span>
+              </div>
+              <p className="tn" style={{ margin: "8px 0 0", fontSize: 14, lineHeight: 1.45, color: "var(--muted)" }}>
+                {hasHistory
+                  ? <>Biasanya {per?.is_current ? "sampai hari ini" : "satu periode penuh"} {num(r.normal_to_date)}, jadi {versusNormal(r.expense, r.normal_to_date)}.
+                    {" "}Dihitung dari {r.normal_periods} periode sebelumnya.</>
+                  : "Belum ada periode lengkap sebelumnya buat dibandingkan. Garis biasanya muncul setelah satu periode penuh tercatat."}
+              </p>
+              <PaceChart r={r} />
+            </section>
+          )}
+
+          {r && r.cash_flow.length > 0 && (
+            <section style={{ marginTop: 14 }}>
+              <div className="stick-head" style={{ padding: "16px 20px 8px" }}>
+                <h2 className="disp">Arus kas per periode</h2>
+              </div>
+              <CashFlow points={r.cash_flow} selected={per?.start} />
+            </section>
+          )}
+
         </div>
-      )}
+        <div className="desk-main">
+          {r && r.categories.length > 0 && (
+            <section style={{ marginTop: 14 }}>
+              <div className="stick-head" style={{ padding: "16px 20px 8px" }}>
+                <h2 className="disp">Ke mana uangnya</h2>
+                {hasHistory && <span style={{ fontSize: 13 }}>garis = biasanya</span>}
+              </div>
+              <ul className="bill-list">
+                {r.categories.map((c) => (
+                  <li key={c.id ?? "none"}>
+                    <CategoryRow c={c} max={Math.max(...r.categories.map((x) => Math.max(x.amount, x.normal)))} total={r.expense} showNormal={hasHistory} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
 
-      {tags.length > 0 && (
-        <div className="report-filter" role="group" aria-label="Sembunyikan tag">
-          <span>Tanpa</span>
-          {tags.map((t) => {
-            const on = hidden.includes(t.id);
-            return (
-              <button key={t.id} className="chip" aria-pressed={on}
-                onClick={() => setHidden(on ? hidden.filter((x) => x !== t.id) : [...hidden, t.id])}
-                style={on ? { background: "var(--ink)", color: "var(--sheet)" } : undefined}>
-                #{t.name}
-              </button>
-            );
-          })}
+          {r && r.top.length > 0 && (
+            <section style={{ marginTop: 14 }}>
+              <div className="stick-head" style={{ padding: "16px 20px 8px" }}>
+                <h2 className="disp">Pengeluaran terbesar</h2>
+              </div>
+              <ol className="top-list">
+                {r.top.map((t) => (
+                  <li key={t.id}>
+                    <span className="top-dot" style={{ background: `var(--${t.category_color ?? "ube"})` }} aria-hidden="true" />
+                    <span style={{ flex: 1, minWidth: 0 }}>
+                      <span className="line-name" style={{ display: "block" }}>{t.note || t.merchant_name || t.category_name || "Tanpa catatan"}</span>
+                      <span className="line-sub">{[t.category_name, t.account_name, shortDate(t.txn_date)].filter(Boolean).join(", ")}</span>
+                    </span>
+                    <span className="tn line-left">{num(t.amount)}</span>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          )}
+
+          {r && r.income_sources.length > 0 && (
+            <section style={{ marginTop: 14 }}>
+              <div className="stick-head" style={{ padding: "16px 20px 8px" }}>
+                <h2 className="disp">Pemasukan</h2>
+                <span className="tn">{num(r.income)}</span>
+              </div>
+              <ul className="top-list">
+                {r.income_sources.map((c) => (
+                  <li key={c.id ?? "none"}>
+                    <span className="top-dot" style={{ background: `var(--${c.color ?? "pandan"})` }} aria-hidden="true" />
+                    <span className="line-name" style={{ flex: 1 }}>{c.name}</span>
+                    <span className="tn line-left">{num(c.amount)}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
         </div>
-      )}
-
-      {empty && (
-        <div className="empty">
-          <p>Belum ada pemasukan atau pengeluaran di periode ini. Laporan terisi begitu transaksi pertama dicatat.</p>
-        </div>
-      )}
-
-      {r && !empty && (
-        <section style={{ padding: "14px 20px 0" }}>
-          <h2 style={{ margin: 0, fontSize: 15, fontWeight: 600 }}>
-            {per?.is_current ? `Keluar sampai hari ke-${r.day}` : "Keluar selama periode ini"}
-          </h2>
-          <div className="disp tn" style={{ marginTop: 2, display: "flex", alignItems: "baseline", gap: 4, letterSpacing: "-0.035em", lineHeight: 1 }}>
-            <span style={{ fontSize: 26, fontWeight: 700 }}>Rp</span>
-            <span style={{ fontSize: 56, fontWeight: 800 }}>{num(r.expense)}</span>
-          </div>
-          <p className="tn" style={{ margin: "8px 0 0", fontSize: 14, lineHeight: 1.45, color: "var(--muted)" }}>
-            {hasHistory
-              ? <>Biasanya {per?.is_current ? "sampai hari ini" : "satu periode penuh"} {num(r.normal_to_date)}, jadi {versusNormal(r.expense, r.normal_to_date)}.
-                {" "}Dihitung dari {r.normal_periods} periode sebelumnya.</>
-              : "Belum ada periode lengkap sebelumnya buat dibandingkan. Garis biasanya muncul setelah satu periode penuh tercatat."}
-          </p>
-          <PaceChart r={r} />
-        </section>
-      )}
-
-      {r && r.categories.length > 0 && (
-        <section style={{ marginTop: 14 }}>
-          <div className="stick-head" style={{ padding: "16px 20px 8px" }}>
-            <h2 className="disp">Ke mana uangnya</h2>
-            {hasHistory && <span style={{ fontSize: 13 }}>garis = biasanya</span>}
-          </div>
-          <ul className="bill-list">
-            {r.categories.map((c) => (
-              <li key={c.id ?? "none"}>
-                <CategoryRow c={c} max={Math.max(...r.categories.map((x) => Math.max(x.amount, x.normal)))} total={r.expense} showNormal={hasHistory} />
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {r && r.cash_flow.length > 0 && (
-        <section style={{ marginTop: 14 }}>
-          <div className="stick-head" style={{ padding: "16px 20px 8px" }}>
-            <h2 className="disp">Arus kas per periode</h2>
-          </div>
-          <CashFlow points={r.cash_flow} selected={per?.start} />
-        </section>
-      )}
-
-      {r && r.top.length > 0 && (
-        <section style={{ marginTop: 14 }}>
-          <div className="stick-head" style={{ padding: "16px 20px 8px" }}>
-            <h2 className="disp">Pengeluaran terbesar</h2>
-          </div>
-          <ol className="top-list">
-            {r.top.map((t) => (
-              <li key={t.id}>
-                <span className="top-dot" style={{ background: `var(--${t.category_color ?? "ube"})` }} aria-hidden="true" />
-                <span style={{ flex: 1, minWidth: 0 }}>
-                  <span className="line-name" style={{ display: "block" }}>{t.note || t.merchant_name || t.category_name || "Tanpa catatan"}</span>
-                  <span className="line-sub">{[t.category_name, t.account_name, shortDate(t.txn_date)].filter(Boolean).join(", ")}</span>
-                </span>
-                <span className="tn line-left">{num(t.amount)}</span>
-              </li>
-            ))}
-          </ol>
-        </section>
-      )}
-
-      {r && r.income_sources.length > 0 && (
-        <section style={{ marginTop: 14 }}>
-          <div className="stick-head" style={{ padding: "16px 20px 8px" }}>
-            <h2 className="disp">Pemasukan</h2>
-            <span className="tn">{num(r.income)}</span>
-          </div>
-          <ul className="top-list">
-            {r.income_sources.map((c) => (
-              <li key={c.id ?? "none"}>
-                <span className="top-dot" style={{ background: `var(--${c.color ?? "pandan"})` }} aria-hidden="true" />
-                <span className="line-name" style={{ flex: 1 }}>{c.name}</span>
-                <span className="tn line-left">{num(c.amount)}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      </div>
     </main>
   );
 }

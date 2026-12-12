@@ -69,3 +69,10 @@ After editing SQL in `api/db/queries`, run `make sqlc`.
 - Only `income` and `expense` rows count. Transfers, opening balances and adjustments are left out, so paying a card or moving money between accounts never looks like spending.
 - The pure parts (`finance.Cumulative`, `NormalCurve`, `RollUp`) are in `report_calc.go` with tests.
 - Not yet: card instalments spread over their months (needs a way to link a card purchase to an instalment plan).
+
+## Layout
+
+- Phone (< 768px): one column, dock at the bottom, sheets slide up.
+- Tablet (768px+): a wider column, sheets open as centred dialogs.
+- Desktop (1024px+): the dock becomes a sidebar and each screen splits in two. The summary (`.desk-aside`, the number you came for) stays pinned on the left while the list (`.desk-main`) scrolls on the right. On smaller screens those wrappers are `display: contents`, so the markup stays one column.
+- E2E runs every spec twice: Pixel 7 and a 1440×900 desktop.

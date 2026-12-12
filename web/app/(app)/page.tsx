@@ -65,7 +65,7 @@ export default function TransaksiPage() {
   };
 
   return (
-    <main className="screen">
+    <main className="screen" data-page="transaksi">
       <header className="topbar">
         <div className="topbar-date">{h ? longToday(h.today) : " "}</div>
         <ThemeToggle />
@@ -78,28 +78,35 @@ export default function TransaksiPage() {
         </div>
       )}
 
-      {h && <SafeHeader s={h.safe_to_spend} />}
+      <div className="desk">
+        <div className="desk-aside">
+          {h && <SafeHeader s={h.safe_to_spend} />}
 
-      {h && !h.has_accounts && (
-        <div className="empty">
-          <p>Tambah akun dulu (tunai, bank, e-wallet) beserta saldonya, baru bisa mulai mencatat.</p>
-          <Link href="/wallet">Tambah akun</Link>
+          {h && !h.has_accounts && (
+            <div className="empty">
+              <p>Tambah akun dulu (tunai, bank, e-wallet) beserta saldonya, baru bisa mulai mencatat.</p>
+              <Link href="/wallet">Tambah akun</Link>
+            </div>
+          )}
+
+          {shownPeriod && (
+            <PeriodCard p={shownPeriod} onMove={(d) => setAround(d)} onCurrent={() => setAround(null)} />
+          )}
+
         </div>
-      )}
+        <div className="desk-main">
+          {h && shownPeriod && txq.isSuccess && txns.length === 0 && h.has_accounts && (
+            <p style={{ margin: "24px 20px", fontSize: 14, color: "var(--muted)" }}>
+              {shownPeriod.is_current ? "Belum ada transaksi di periode ini. Tekan + untuk mencatat yang pertama." : "Tidak ada transaksi di periode ini."}
+            </p>
+          )}
 
-      {shownPeriod && (
-        <PeriodCard p={shownPeriod} onMove={(d) => setAround(d)} onCurrent={() => setAround(null)} />
-      )}
+          {h && <Ledger txns={txns} today={h.today} icons={icons} onOpen={(t) => setSheet({ mode: "open", txn: t })} />}
+          <div ref={sentinel} aria-hidden="true" />
+          {isFetchingNextPage && <p style={{ textAlign: "center", fontSize: 13, color: "var(--muted)" }}>Memuat…</p>}
+        </div>
+      </div>
 
-      {h && shownPeriod && txq.isSuccess && txns.length === 0 && h.has_accounts && (
-        <p style={{ margin: "24px 20px", fontSize: 14, color: "var(--muted)" }}>
-          {shownPeriod.is_current ? "Belum ada transaksi di periode ini. Tekan + untuk mencatat yang pertama." : "Tidak ada transaksi di periode ini."}
-        </p>
-      )}
-
-      {h && <Ledger txns={txns} today={h.today} icons={icons} onOpen={(t) => setSheet({ mode: "open", txn: t })} />}
-      <div ref={sentinel} aria-hidden="true" />
-      {isFetchingNextPage && <p style={{ textAlign: "center", fontSize: 13, color: "var(--muted)" }}>Memuat…</p>}
 
       {h?.has_accounts && (
         <button className="fab" aria-label="Catat transaksi" onClick={() => setSheet({ mode: "new" })}><Plus /></button>

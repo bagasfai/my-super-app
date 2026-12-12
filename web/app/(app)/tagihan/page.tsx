@@ -53,90 +53,97 @@ export default function TagihanPage() {
         </div>
       )}
 
-      {v && v.bills.length === 0 && (
-        <div className="empty">
-          <p>Belum ada tagihan. Catat kost, internet, kartu kredit, atau cicilan, supaya uangnya disisihkan sebelum gajian.</p>
-          <button onClick={() => setSheet({ add: true })}>Tambah tagihan</button>
-        </div>
-      )}
+      <div className="desk">
+        <div className="desk-aside">
+          {v && v.bills.length === 0 && (
+            <div className="empty">
+              <p>Belum ada tagihan. Catat kost, internet, kartu kredit, atau cicilan, supaya uangnya disisihkan sebelum gajian.</p>
+              <button onClick={() => setSheet({ add: true })}>Tambah tagihan</button>
+            </div>
+          )}
 
-      {v && v.bills.length > 0 && (
-        <section style={{ padding: "12px 20px 0" }}>
-          <h2 style={{ margin: 0, fontSize: 15, fontWeight: 600 }}>Masih harus dibayar sebelum gajian {shortDate(v.next_payday)}</h2>
-          <div className="disp tn" style={{ marginTop: 2, display: "flex", alignItems: "baseline", gap: 4, letterSpacing: "-0.035em", lineHeight: 1 }}>
-            <span style={{ fontSize: 26, fontWeight: 700 }}>Rp</span>
-            <span style={{ fontSize: 56, fontWeight: 800 }}>{num(v.due_before_payday)}</span>
-          </div>
-          <Runway items={runway} today={v.today} payday={v.next_payday} />
-          <p style={{ margin: "12px 0 0", fontSize: 14, lineHeight: 1.45, color: "var(--muted)" }}>
-            {unpaidCount === 0
-              ? "Semua tagihan sebelum gajian sudah beres."
-              : `${unpaidCount} tagihan belum dibayar. Uangnya sudah disisihkan dari Aman dipakai hari ini.`}
-          </p>
-        </section>
-      )}
-
-      {v && groups.map((g) => (
-        <section key={g.key} style={{ marginTop: 10 }}>
-          <div className="stick-head" style={{ padding: "16px 20px 8px" }}>
-            <h2 className="disp">{g.label}</h2>
-            <span className="tn">{num(g.items.filter((o) => o.status === "due" || o.status === "overdue").reduce((s, o) => s + o.amount, 0))}</span>
-          </div>
-          <ul className="bill-list">
-            {g.items.map((o) => (
-              <li key={`${o.bill_id}-${o.due_date}`}>
-                <BillRow o={o} today={v.today} onOpen={() => setSheet({ pay: o })} />
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
-
-      {open.length > 0 && (
-        <section style={{ marginTop: 10 }}>
-          <div className="stick-head" style={{ padding: "16px 20px 8px" }}>
-            <h2 className="disp">Cicilan berjalan</h2>
-            <span className="tn">sisa pokok {num(open.reduce((s, i) => s + i.principal_left, 0))}</span>
-          </div>
-          <div style={{ display: "flex", flexDirection: "column", gap: 6, padding: "2px 14px 0" }}>
-            {open.map((i) => (
-              <div key={i.id} className="loan-card">
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}>
-                  <span className="line-name">{i.title}</span>
-                  <span className="tn" style={{ fontSize: 13, color: "var(--muted)" }}>lunas {MONTHS[parseDate(i.last_due).getMonth()]} {parseDate(i.last_due).getFullYear()}</span>
-                </div>
-                <div className="pips" role="img" aria-label={`${i.paid_count} dari ${i.total_count} cicilan lunas`}>
-                  {Array.from({ length: i.total_count }, (_, n) => <span key={n} data-paid={n < i.paid_count} />)}
-                </div>
-                <div className="tn" style={{ fontSize: 13, color: "var(--muted)" }}>
-                  {i.paid_count} dari {i.total_count} lunas, sisa pokok {num(i.principal_left)}, {num(i.installment_amount)} per bulan
-                </div>
+          {v && v.bills.length > 0 && (
+            <section style={{ padding: "12px 20px 0" }}>
+              <h2 style={{ margin: 0, fontSize: 15, fontWeight: 600 }}>Masih harus dibayar sebelum gajian {shortDate(v.next_payday)}</h2>
+              <div className="disp tn" style={{ marginTop: 2, display: "flex", alignItems: "baseline", gap: 4, letterSpacing: "-0.035em", lineHeight: 1 }}>
+                <span style={{ fontSize: 26, fontWeight: 700 }}>Rp</span>
+                <span style={{ fontSize: 56, fontWeight: 800 }}>{num(v.due_before_payday)}</span>
               </div>
-            ))}
-          </div>
-        </section>
-      )}
+              <Runway items={runway} today={v.today} payday={v.next_payday} />
+              <p style={{ margin: "12px 0 0", fontSize: 14, lineHeight: 1.45, color: "var(--muted)" }}>
+                {unpaidCount === 0
+                  ? "Semua tagihan sebelum gajian sudah beres."
+                  : `${unpaidCount} tagihan belum dibayar. Uangnya sudah disisihkan dari Aman dipakai hari ini.`}
+              </p>
+            </section>
+          )}
 
-      {v && v.bills.length > 0 && (
-        <section style={{ marginTop: 10 }}>
-          <div className="stick-head" style={{ padding: "16px 20px 8px" }}>
-            <h2 className="disp">Semua tagihan</h2>
-          </div>
-          <ul className="bill-list">
-            {v.bills.map((b) => (
-              <li key={b.id}>
-                <button className="rule-row" onClick={() => setSheet({ edit: b })}>
-                  <span style={{ flex: 1, minWidth: 0 }}>
-                    <span className="line-name" style={{ display: "block" }}>{b.name}</span>
-                    <span className="line-sub">{[KIND_SUB[b.kind], ruleText(b)].filter(Boolean).join(", ")}</span>
-                  </span>
-                  <span className="tn line-left">{b.amount ? num(b.amount) : "ikut belanja"}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+          {open.length > 0 && (
+            <section style={{ marginTop: 10 }}>
+              <div className="stick-head" style={{ padding: "16px 20px 8px" }}>
+                <h2 className="disp">Cicilan berjalan</h2>
+                <span className="tn">sisa pokok {num(open.reduce((s, i) => s + i.principal_left, 0))}</span>
+              </div>
+              <div style={{ display: "flex", flexDirection: "column", gap: 6, padding: "2px 14px 0" }}>
+                {open.map((i) => (
+                  <div key={i.id} className="loan-card">
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}>
+                      <span className="line-name">{i.title}</span>
+                      <span className="tn" style={{ fontSize: 13, color: "var(--muted)" }}>lunas {MONTHS[parseDate(i.last_due).getMonth()]} {parseDate(i.last_due).getFullYear()}</span>
+                    </div>
+                    <div className="pips" role="img" aria-label={`${i.paid_count} dari ${i.total_count} cicilan lunas`}>
+                      {Array.from({ length: i.total_count }, (_, n) => <span key={n} data-paid={n < i.paid_count} />)}
+                    </div>
+                    <div className="tn" style={{ fontSize: 13, color: "var(--muted)" }}>
+                      {i.paid_count} dari {i.total_count} lunas, sisa pokok {num(i.principal_left)}, {num(i.installment_amount)} per bulan
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+        </div>
+        <div className="desk-main">
+          {v && groups.map((g) => (
+            <section key={g.key} style={{ marginTop: 10 }}>
+              <div className="stick-head" style={{ padding: "16px 20px 8px" }}>
+                <h2 className="disp">{g.label}</h2>
+                <span className="tn">{num(g.items.filter((o) => o.status === "due" || o.status === "overdue").reduce((s, o) => s + o.amount, 0))}</span>
+              </div>
+              <ul className="bill-list">
+                {g.items.map((o) => (
+                  <li key={`${o.bill_id}-${o.due_date}`}>
+                    <BillRow o={o} today={v.today} onOpen={() => setSheet({ pay: o })} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+
+          {v && v.bills.length > 0 && (
+            <section style={{ marginTop: 10 }}>
+              <div className="stick-head" style={{ padding: "16px 20px 8px" }}>
+                <h2 className="disp">Semua tagihan</h2>
+              </div>
+              <ul className="bill-list">
+                {v.bills.map((b) => (
+                  <li key={b.id}>
+                    <button className="rule-row" onClick={() => setSheet({ edit: b })}>
+                      <span style={{ flex: 1, minWidth: 0 }}>
+                        <span className="line-name" style={{ display: "block" }}>{b.name}</span>
+                        <span className="line-sub">{[KIND_SUB[b.kind], ruleText(b)].filter(Boolean).join(", ")}</span>
+                      </span>
+                      <span className="tn line-left">{b.amount ? num(b.amount) : "ikut belanja"}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+        </div>
+      </div>
 
       {sheet && "add" in sheet && v && (
         <AddBillSheet accounts={accounts} categories={categories} today={v.today} onClose={() => setSheet(null)} onSaved={saved} />

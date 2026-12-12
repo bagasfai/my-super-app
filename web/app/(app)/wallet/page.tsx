@@ -59,88 +59,95 @@ export default function WalletPage() {
 
       {error && error.status !== 401 && <div className="banner-error" role="alert">{error.message}</div>}
 
-      {t && (
-        <section style={{ padding: "14px 20px 0" }}>
-          <h2 style={{ margin: 0, fontSize: 15, fontWeight: 600 }}>Total uang di {accounts.filter((a) => !a.is_liability).length} akun</h2>
-          <div className="disp tn" style={{ marginTop: 2, display: "flex", alignItems: "baseline", gap: 4, letterSpacing: "-0.035em", lineHeight: 1 }}>
-            <span style={{ fontSize: 26, fontWeight: 700 }}>{t.money < 0 ? "−" : ""}Rp</span>
-            <span style={{ fontSize: 56, fontWeight: 800 }}>{num(t.money)}</span>
-          </div>
-          {(t.money > 0 || t.debt > 0) && (
-            <div style={{ marginTop: 18, display: "grid", gridTemplateColumns: "46px 1fr", alignItems: "center", rowGap: 8, columnGap: 8 }}>
-              <span style={{ fontSize: 13, fontWeight: 600, color: "var(--muted)" }}>Uang</span>
-              <div style={{ display: "flex", gap: 2, height: 22 }} role="img" aria-label={`Uang ${num(t.money)} di ${money.length} akun`}>
-                {money.map((a, i) => (
-                  <div key={a.id} className="seg" style={{ width: `${((a.balance / scale) * 100).toFixed(2)}%`, background: `var(--${colorOf(a)})`, animationDelay: `${i * 0.05}s` }} />
-                ))}
+      <div className="desk">
+        <div className="desk-aside">
+          {t && (
+            <section style={{ padding: "14px 20px 0" }}>
+              <h2 style={{ margin: 0, fontSize: 15, fontWeight: 600 }}>Total uang di {accounts.filter((a) => !a.is_liability).length} akun</h2>
+              <div className="disp tn" style={{ marginTop: 2, display: "flex", alignItems: "baseline", gap: 4, letterSpacing: "-0.035em", lineHeight: 1 }}>
+                <span style={{ fontSize: 26, fontWeight: 700 }}>{t.money < 0 ? "−" : ""}Rp</span>
+                <span style={{ fontSize: 56, fontWeight: 800 }}>{num(t.money)}</span>
               </div>
-              <span style={{ fontSize: 13, fontWeight: 600, color: "var(--muted)" }}>Utang</span>
-              <div style={{ display: "flex", gap: 2, height: 22 }} role="img" aria-label={`Utang ${num(t.debt)} di ${debts.length} akun`}>
-                {debts.map((a, i) => (
-                  <div key={a.id} className="seg" style={{ width: `${((-a.balance / scale) * 100).toFixed(2)}%`, background: `repeating-linear-gradient(135deg, var(--gula) 0 6px, var(--glass) 6px 9px)`, animationDelay: `${0.4 + i * 0.08}s` }} />
-                ))}
-              </div>
+              {(t.money > 0 || t.debt > 0) && (
+                <div style={{ marginTop: 18, display: "grid", gridTemplateColumns: "46px 1fr", alignItems: "center", rowGap: 8, columnGap: 8 }}>
+                  <span style={{ fontSize: 13, fontWeight: 600, color: "var(--muted)" }}>Uang</span>
+                  <div style={{ display: "flex", gap: 2, height: 22 }} role="img" aria-label={`Uang ${num(t.money)} di ${money.length} akun`}>
+                    {money.map((a, i) => (
+                      <div key={a.id} className="seg" style={{ width: `${((a.balance / scale) * 100).toFixed(2)}%`, background: `var(--${colorOf(a)})`, animationDelay: `${i * 0.05}s` }} />
+                    ))}
+                  </div>
+                  <span style={{ fontSize: 13, fontWeight: 600, color: "var(--muted)" }}>Utang</span>
+                  <div style={{ display: "flex", gap: 2, height: 22 }} role="img" aria-label={`Utang ${num(t.debt)} di ${debts.length} akun`}>
+                    {debts.map((a, i) => (
+                      <div key={a.id} className="seg" style={{ width: `${((-a.balance / scale) * 100).toFixed(2)}%`, background: `repeating-linear-gradient(135deg, var(--gula) 0 6px, var(--glass) 6px 9px)`, animationDelay: `${0.4 + i * 0.08}s` }} />
+                    ))}
+                  </div>
+                </div>
+              )}
+              <p className="tn" style={{ margin: "10px 0 0", fontSize: 14, lineHeight: 1.45, color: "var(--muted)" }}>
+                Utang <strong style={{ color: "var(--out-ink)" }}>{num(t.debt)}</strong>, jadi kekayaan bersih{" "}
+                <strong style={{ color: t.net_worth < 0 ? "var(--out-ink)" : "var(--in-ink)" }}>{t.net_worth < 0 ? "−" : ""}{num(t.net_worth)}</strong>.
+              </p>
+            </section>
+          )}
+
+          {accounts.length > 0 && (
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8, padding: "14px 20px 0" }}>
+              <button className="pill-btn" onClick={() => setSheet("transfer")} disabled={accounts.length < 2}><Glyph name="transfer" />Transfer</button>
+              <button className="pill-btn" onClick={() => setSheet("pick")}><Sliders />Sesuaikan saldo</button>
             </div>
           )}
-          <p className="tn" style={{ margin: "10px 0 0", fontSize: 14, lineHeight: 1.45, color: "var(--muted)" }}>
-            Utang <strong style={{ color: "var(--out-ink)" }}>{num(t.debt)}</strong>, jadi kekayaan bersih{" "}
-            <strong style={{ color: t.net_worth < 0 ? "var(--out-ink)" : "var(--in-ink)" }}>{t.net_worth < 0 ? "−" : ""}{num(t.net_worth)}</strong>.
-          </p>
-        </section>
-      )}
 
-      {accounts.length > 0 && (
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8, padding: "14px 20px 0" }}>
-          <button className="pill-btn" onClick={() => setSheet("transfer")} disabled={accounts.length < 2}><Glyph name="transfer" />Transfer</button>
-          <button className="pill-btn" onClick={() => setSheet("pick")}><Sliders />Sesuaikan saldo</button>
         </div>
-      )}
-
-      {data && accounts.length === 0 && (
-        <div className="empty">
-          <p>Belum ada akun. Mulai dari dompet tunai dan e-wallet yang paling sering dipakai.</p>
-          <button onClick={() => setSheet("add")}>Tambah akun</button>
-        </div>
-      )}
-
-      {data && accounts.length > 0 && groups.map((g) => {
-        const items = accounts.filter((a) => g.kinds.includes(a.kind));
-        if (items.length === 0 && !g.empty) return null;
-        const total = items.reduce((s, a) => s + a.balance, 0);
-        const isDebtGroup = g.label === "Utang";
-        return (
-          <section key={g.label}>
-            <div className="stick-head" style={{ paddingTop: 20 }}>
-              <h2 className="disp">{g.label}</h2>
-              <span className="tn" style={{ color: isDebtGroup ? "var(--out-ink)" : undefined }}>{total < 0 ? "−" : ""}{num(total)}</span>
+        <div className="desk-main">
+          {data && accounts.length === 0 && (
+            <div className="empty">
+              <p>Belum ada akun. Mulai dari dompet tunai dan e-wallet yang paling sering dipakai.</p>
+              <button onClick={() => setSheet("add")}>Tambah akun</button>
             </div>
-            {items.length === 0 && (
-              <div className="empty" style={{ marginTop: 4 }}>
-                <p>{g.empty}</p>
-                <button onClick={() => setSheet("add")}>Tambah</button>
-              </div>
-            )}
-            {items.map((a) => (
-              <button key={a.id} className="row" onClick={() => setSheet(a)}>
-                <div className="row-badge" style={{ background: `var(--${g.color})` }}><Glyph name={a.kind === "loan" ? "loan" : g.icon} /></div>
-                <div className="row-body" style={{ padding: "12px 0" }}>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div className="row-title">{a.name}</div>
-                    <div className="row-sub tn">{lastUsed(a, today)}</div>
-                  </div>
-                  <div className="row-amt tn" style={{ color: a.balance < 0 ? "var(--out-ink)" : "var(--ink)" }}>{a.balance < 0 ? "−" : ""}{num(a.balance)}</div>
-                </div>
-              </button>
-            ))}
-          </section>
-        );
-      })}
+          )}
 
-      {accounts.length > 0 && (
-        <div style={{ padding: "22px 20px 0", textAlign: "center" }}>
-          <button className="ghost-btn" onClick={() => setSheet("add")}>Tambah akun</button>
+          {data && accounts.length > 0 && groups.map((g) => {
+            const items = accounts.filter((a) => g.kinds.includes(a.kind));
+            if (items.length === 0 && !g.empty) return null;
+            const total = items.reduce((s, a) => s + a.balance, 0);
+            const isDebtGroup = g.label === "Utang";
+            return (
+              <section key={g.label}>
+                <div className="stick-head" style={{ paddingTop: 20 }}>
+                  <h2 className="disp">{g.label}</h2>
+                  <span className="tn" style={{ color: isDebtGroup ? "var(--out-ink)" : undefined }}>{total < 0 ? "−" : ""}{num(total)}</span>
+                </div>
+                {items.length === 0 && (
+                  <div className="empty" style={{ marginTop: 4 }}>
+                    <p>{g.empty}</p>
+                    <button onClick={() => setSheet("add")}>Tambah</button>
+                  </div>
+                )}
+                {items.map((a) => (
+                  <button key={a.id} className="row" onClick={() => setSheet(a)}>
+                    <div className="row-badge" style={{ background: `var(--${g.color})` }}><Glyph name={a.kind === "loan" ? "loan" : g.icon} /></div>
+                    <div className="row-body" style={{ padding: "12px 0" }}>
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div className="row-title">{a.name}</div>
+                        <div className="row-sub tn">{lastUsed(a, today)}</div>
+                      </div>
+                      <div className="row-amt tn" style={{ color: a.balance < 0 ? "var(--out-ink)" : "var(--ink)" }}>{a.balance < 0 ? "−" : ""}{num(a.balance)}</div>
+                    </div>
+                  </button>
+                ))}
+              </section>
+            );
+          })}
+
+          {accounts.length > 0 && (
+            <div style={{ padding: "22px 20px 0", textAlign: "center" }}>
+              <button className="ghost-btn" onClick={() => setSheet("add")}>Tambah akun</button>
+            </div>
+          )}
+
         </div>
-      )}
+      </div>
 
       {sheet === "add" && <AddAccountSheet onClose={() => setSheet(null)} onSaved={saved} />}
       {sheet === "transfer" && <TransferSheet accounts={accounts} onClose={() => setSheet(null)} onSaved={saved} />}

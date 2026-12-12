@@ -401,3 +401,68 @@ button:focus-visible, input:focus-visible, a:focus-visible, select:focus-visible
 .top-list { list-style: none; margin: 0; padding: 2px 14px 0; display: flex; flex-direction: column; gap: 6px; }
 .top-list > li { display: flex; align-items: center; gap: 12px; border-radius: 16px; background: var(--field); padding: 10px 14px; min-height: 56px; }
 .top-dot { flex: none; width: 12px; height: 12px; border-radius: 6px; }
+
+/* ---------- Larger screens ----------
+   Phone: one column with the dock at the bottom (everything above).
+   Tablet (768+): a wider single column, sheets open as centred dialogs.
+   Desktop (1024+): the dock becomes a sidebar, and each screen splits in two: the summary
+   (the number you came for) stays pinned on the left while the list scrolls on the right. */
+.dock-brand { display: none; }
+.desk, .desk-aside, .desk-main { display: contents; }
+
+@media (min-width: 768px) {
+  body { background: var(--bg-grad) fixed; }
+  .screen { max-width: 720px; }
+  .sheet-scrim { justify-content: center; padding: 24px; }
+  .sheet-dismiss { position: absolute; inset: 0; flex: none; height: auto; }
+  .sheet-panel {
+    position: relative; max-width: 520px; max-height: min(86dvh, 820px); border-radius: 28px; padding: 14px 22px 22px;
+    box-shadow: 0 24px 60px var(--dock-shadow);
+  }
+  .sheet-grip { display: none; }
+  .fab { right: max(24px, calc(50% - 340px)); }
+}
+
+@media (min-width: 1024px) {
+  .screen {
+    max-width: 1240px; margin: 0 0 0 240px; padding: 0 40px 64px; background: none; min-height: 100dvh;
+  }
+  .screen[style] { padding-bottom: 64px !important; }
+
+  .dock {
+    left: 16px; top: 16px; bottom: 16px; transform: none; width: 208px; height: auto; border-radius: 28px;
+    display: flex; flex-direction: column; gap: 4px; padding: 22px 12px;
+  }
+  .dock-brand { display: block; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; color: var(--ink); padding: 0 12px 18px; }
+  .dock a {
+    margin: 0; flex-direction: row; justify-content: flex-start; gap: 12px; height: 46px; padding: 0 14px;
+    font-size: 15px; border-radius: 16px;
+  }
+  .dock a:not([aria-current="page"]):hover { background: var(--glass); color: var(--ink); }
+
+  .topbar { padding: 32px 0 0; }
+  .page-title { margin: 4px 0 0; font-size: 40px; }
+
+  .desk {
+    display: grid; grid-template-columns: minmax(340px, 420px) minmax(0, 1fr); gap: 0 40px; align-items: start; margin-top: 8px;
+  }
+  .desk-aside {
+    display: block; position: sticky; top: 0; max-height: 100dvh; overflow-y: auto; scrollbar-width: none;
+    padding-bottom: 32px;
+  }
+  .desk-aside::-webkit-scrollbar { display: none; }
+  .desk-main { display: block; min-width: 0; padding-top: 6px; }
+  .desk-aside > section, .desk-aside > div, .desk-aside > figure { padding-left: 0 !important; padding-right: 0 !important; }
+  .desk-aside .stick-head { position: static; background: none; backdrop-filter: none; -webkit-backdrop-filter: none; padding-left: 0 !important; padding-right: 0 !important; }
+  .desk-aside .bill-list, .desk-aside .top-list { padding-left: 0; padding-right: 0; }
+  .desk-aside .empty { margin-left: 0; margin-right: 0; }
+  .desk-main > section:first-child { margin-top: 0 !important; }
+  .desk-main .stick-head { border-radius: 16px; }
+
+  .fab { bottom: 32px; right: 40px; }
+  .banner-error { margin-left: 0; margin-right: 0; }
+}
+
+@media (min-width: 1440px) {
+  .desk { grid-template-columns: 440px minmax(0, 1fr); gap: 0 56px; }
+}
