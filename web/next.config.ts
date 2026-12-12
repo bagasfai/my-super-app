@@ -8,6 +8,9 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   // The browser only ever talks to this origin; Next forwards /api to Go.
   // One origin means the session cookie is first-party and there is no CORS to configure.
+  async headers() {
+    return [{ source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }] }];
+  },
   async rewrites() {
     return [{ source: "/api/:path*", destination: `${API_URL}/api/:path*` }];
   },

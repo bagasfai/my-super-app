@@ -7,6 +7,8 @@ import { num } from "@/lib/format";
 import { clock, daysText, trackSpans } from "@/lib/quick";
 import { keys, useAccounts, useCategories, useRules, useTemplates } from "@/lib/queries";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { SyncPill } from "@/components/SyncPill";
+import { InstallCard } from "@/components/InstallCard";
 import { Toast } from "@/components/Toast";
 import { RuleSheet, TemplateSheet } from "@/components/QuickSheets";
 import { swatch } from "@/components/CategoryBadge";
@@ -52,6 +54,7 @@ export default function AturPage() {
     <main className="screen" data-page="atur" style={{ paddingBottom: 110 }}>
       <header className="topbar">
         <div className="topbar-date">Atur</div>
+        <SyncPill />
         <ThemeToggle />
       </header>
       <h1 className="disp page-title">Catat cepat & aturan</h1>
@@ -138,6 +141,7 @@ export default function AturPage() {
               })}
             </ul>
           </section>
+          <InstallCard />
         </div>
       </div>
 

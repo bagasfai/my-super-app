@@ -9,6 +9,8 @@ export function makeQueryClient() {
     defaultOptions: {
       queries: {
         staleTime: 30_000,
+        // Try the request even with no signal: the service worker may answer from its cache.
+        networkMode: "offlineFirst",
         retry: (count, err) => !(err instanceof ApiError && err.status >= 400 && err.status < 500) && count < 2,
       },
     },

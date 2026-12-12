@@ -687,3 +687,39 @@ button:focus-visible, input:focus-visible, a:focus-visible, select:focus-visible
 .split-other .field::-webkit-inner-spin-button, .split-other .field::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .split-other .field { -moz-appearance: textfield; appearance: textfield; }
 .row-event { margin-left: 6px; padding: 1px 6px; border-radius: 6px; background: var(--gula); color: var(--on-pastel); font-size: 11px; font-weight: 700; }
+
+/* Offline + sync. Dashed means "only on this phone so far"; the solid fill comes back once the server has it. */
+.sync-pill {
+  flex: none; height: 34px; padding: 0 12px 0 10px; border-radius: 17px; border: 1.5px dashed var(--hatch);
+  background: transparent; color: var(--muted); font-size: 13px; font-weight: 700;
+  display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+}
+.sync-busy { border-style: solid; border-color: transparent; background: var(--field); color: var(--ink); }
+.sync-busy svg { animation: sync-spin 1.2s linear infinite; }
+.sync-failed { border: 0; background: var(--rose); color: var(--on-pastel); }
+@keyframes sync-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .sync-busy svg { animation: none; } }
+
+.sync-lead { margin: 0; font-size: 14px; line-height: 1.5; color: var(--muted); max-width: 60ch; }
+.sync-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.sync-item { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-top: 1px solid var(--hair); }
+.sync-item:first-child { border-top: 0; }
+.sync-item .field-error { white-space: normal; margin-top: 2px; }
+.sync-item-end { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.sync-item-end .link-btn { height: 32px; padding: 0 4px; font-size: 13px; }
+.sync-send {
+  height: 52px; border-radius: 16px; border: 0; background: var(--action); color: var(--action-ink);
+  font-size: 16px; font-weight: 800;
+}
+.sync-send:disabled { background: var(--field); color: var(--disabled); }
+
+.row-pending .row-badge { background: transparent !important; border: 1.5px dashed var(--hatch); color: var(--muted); }
+.row-pending .row-amt { color: var(--muted) !important; }
+.row-wait {
+  margin-left: 6px; padding: 0 6px; border-radius: 6px; border: 1.5px dashed var(--hatch);
+  font-size: 11px; font-weight: 700; color: var(--muted);
+}
+.row-wait.is-failed { border: 0; background: var(--rose); color: var(--on-pastel); padding: 1px 6px; }
+.install-card { border-style: solid; border-color: var(--hair); }
+.install-card img { flex: none; border-radius: 12px; }
+.install-card p { color: var(--ink); font-weight: 600; }

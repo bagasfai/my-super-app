@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, ApiError, newKey } from "@/lib/api";
+import { isOffline } from "@/lib/net";
+import { enqueue } from "@/lib/outbox";
 import type { Acara, Account, Category, Prefill, Template, Txn } from "@/lib/types";
 import { eventsFor } from "@/lib/savings";
 import { dayShort, num, shortDate } from "@/lib/format";
@@ -167,15 +169,32 @@ export function EntrySheet({ today, accounts, categories, favorites, defaultAcco
         });
         onSaved("Perubahan disimpan");
       } else {
-        await api("/finance/transactions", {
-          method: "POST",
-          idempotencyKey: idemKey,
-          body: {
-            account_id: acc.id, txn_date: date, amount: signedAmount, kind, category_id: first.id, note, splits,
-            event_id: kind === "expense" ? eventId : null, ...splitBody,
-            ...(template ? { template_id: template.id, tag_ids: template.tag_ids } : {}),
-          },
-        });
+        const body = {
+          account_id: acc.id, txn_date: date, amount: signedAmount, kind, category_id: first.id, note, splits,
+          event_id: kind === "expense" ? eventId : null, ...splitBody,
+          ...(template ? { template_id: template.id, tag_ids: template.tag_ids } : {}),
+        };
+        const queue = () => {
+          enqueue({
+            key: idemKey, path: "/finance/transactions", body, amount: signedAmount, kind, txn_date: date,
+            label: note.trim() || (fullParts ? `${first.name} + ${fullParts.length - 1} lainnya` : first.name),
+            account_name: acc.name, category_id: first.id, category_name: first.name, category_color: first.color ?? null,
+          });
+          onSaved(`${kind === "income" ? "Pemasukan" : "Pengeluaran"} Rp${num(amount)} disimpan di HP, dikirim begitu ada sinyal`);
+        };
+        if (isOffline()) {
+          queue();
+          return;
+        }
+        try {
+          await api("/finance/transactions", { method: "POST", idempotencyKey: idemKey, body });
+        } catch (e) {
+          if (e instanceof ApiError && e.status === 0) {
+            queue();
+            return;
+          }
+          throw e;
+        }
         onSaved(kind === "income" ? `Pemasukan Rp${num(amount)} dicatat`
           : splitCount ? `Pengeluaran Rp${num(amount)} dicatat, dicicil ${splitCount} bulan` : `Pengeluaran Rp${num(amount)} dicatat`);
       }

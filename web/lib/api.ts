@@ -1,3 +1,5 @@
+import { markReachable } from "./net";
+
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -26,8 +28,10 @@ export async function api<T>(path: string, opts: Options = {}): Promise<T> {
     });
   } catch (e) {
     if ((e as Error).name === "AbortError") throw e;
+    markReachable(false);
     throw new ApiError(0, "offline", "Tidak tersambung ke server. Cek koneksi, lalu coba lagi.");
   }
+  markReachable(res.headers.get("X-Offline-Cache") === null);
   if (res.status === 401 && typeof window !== "undefined" && !path.startsWith("/auth/")) {
     window.location.assign("/login");
   }

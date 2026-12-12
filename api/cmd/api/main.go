@@ -77,6 +77,11 @@ func routes(coreSvc *core.Service, financeSvc *finance.Service) http.Handler {
 
 	r.Get("/healthz", func(w http.ResponseWriter, _ *http.Request) { w.Write([]byte("ok")) })
 	r.Route("/api/v1", func(r chi.Router) {
+		// The web app pings this through its /api proxy to learn the server is reachable again.
+		r.Get("/healthz", func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Cache-Control", "no-store")
+			w.Write([]byte("ok"))
+		})
 		coreSvc.PublicRoutes(r)
 		r.Group(func(r chi.Router) {
 			r.Use(coreSvc.RequireAuth)

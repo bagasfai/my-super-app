@@ -7,6 +7,7 @@ import { MONTHS, longToday, num, parseDate, shortDate } from "@/lib/format";
 import { dueText, groupOccurrences, ruleText, runwayPos } from "@/lib/bills";
 import { refreshAfterMoneyChange, useAccounts, useBills, useCategories } from "@/lib/queries";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { SyncPill } from "@/components/SyncPill";
 import { Toast } from "@/components/Toast";
 import { AddBillSheet, EditBillSheet, PaySheet } from "@/components/BillSheets";
 
@@ -42,6 +43,7 @@ export default function TagihanPage() {
         {v && (
           <button className="link-btn" style={{ height: 44, padding: "0 10px", fontSize: 14 }} onClick={() => setSheet({ add: true })}>Tambah</button>
         )}
+        <SyncPill />
         <ThemeToggle />
       </header>
       <h1 className="disp page-title">Tagihan</h1>

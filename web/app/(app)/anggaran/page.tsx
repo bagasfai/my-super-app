@@ -7,6 +7,7 @@ import { longToday, num, periodLabel } from "@/lib/format";
 import { isAhead, lineColor, paceOf } from "@/lib/budget";
 import { refreshAfterBudgetChange, useBudget, useCategories, useTags } from "@/lib/queries";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { SyncPill } from "@/components/SyncPill";
 import { Toast } from "@/components/Toast";
 import { ChevronLeft, ChevronRight } from "@/components/Icons";
 import { LineSheet, PlanSheet } from "@/components/BudgetSheets";
@@ -48,6 +49,7 @@ export default function AnggaranPage() {
         {b && (
           <button className="link-btn" style={{ height: 44, padding: "0 10px", fontSize: 14 }} onClick={() => setSheet("plan")}>Atur</button>
         )}
+        <SyncPill />
         <ThemeToggle />
       </header>
       <h1 className="disp page-title">Anggaran</h1>

@@ -1,12 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { Category, Suggestion, Txn } from "@/lib/types";
-import { api, ApiError } from "@/lib/api";
-import { num } from "@/lib/format";
-import { longToday } from "@/lib/format";
+import { api, ApiError, newKey } from "@/lib/api";
+import { longToday, num, toISODate } from "@/lib/format";
 import { refreshAfterMoneyChange, useAccounts, useCategories, useEvents, useHome, usePeriod, useTransactions } from "@/lib/queries";
 import { SafeHeader } from "@/components/SafeHeader";
 import { PeriodCard } from "@/components/PeriodCard";
@@ -16,6 +15,12 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 import { Toast } from "@/components/Toast";
 import { Plus } from "@/components/Icons";
 import { QuickStrip } from "@/components/QuickStrip";
+import { SyncPill, SyncSheet } from "@/components/SyncPill";
+import { isOffline } from "@/lib/net";
+import { enqueue } from "@/lib/outbox";
+import { useOffline, useOutbox } from "@/lib/sync";
+
+const noSubscribe = () => () => {};
 
 export default function TransaksiPage() {
   const qc = useQueryClient();
@@ -23,6 +28,9 @@ export default function TransaksiPage() {
   const [sheet, setSheet] = useState<null | { mode: "new"; template?: Suggestion } | { mode: "open"; txn: Txn }>(null);
   const [toast, setToast] = useState<null | { text: string; undo?: () => void }>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [queueOpen, setQueueOpen] = useState(false);
+  const outbox = useOutbox();
+  const offline = useOffline();
 
   const home = useHome();
   const accountsQ = useAccounts();
@@ -30,6 +38,9 @@ export default function TransaksiPage() {
   const eventsQ = useEvents();
   const period = usePeriod(around);
   const shownPeriod = around ? period.data : home.data?.period;
+  // With no signal the cached home can be from yesterday; the phone's own date wins then.
+  const localToday = useSyncExternalStore(noSubscribe, () => toISODate(new Date()), () => "");
+  const today = home.data && home.data.today > localToday ? home.data.today : localToday;
 
   const txq = useTransactions(shownPeriod?.start);
   const txns = useMemo(() => txq.data?.pages.flatMap((p) => p.transactions) ?? [], [txq.data]);
@@ -76,15 +87,27 @@ export default function TransaksiPage() {
       setSheet({ mode: "new", template: sg });
       return;
     }
+    const amount = sg.kind === "expense" ? -sg.default_amount : sg.default_amount;
+    const body = {
+      account_id: acc.id, amount, kind: sg.kind, txn_date: today,
+      category_id: sg.category_id, note: sg.note ?? sg.name, tag_ids: sg.tag_ids, template_id: sg.id,
+    };
+    const key = newKey();
+    const queue = () => {
+      const c = catById.get(sg.category_id);
+      enqueue({
+        key, path: "/finance/transactions", body, amount, kind: sg.kind, txn_date: today, label: sg.note ?? sg.name,
+        account_name: acc.name, category_id: sg.category_id, category_name: c?.name ?? null, category_color: c?.color ?? null,
+      });
+      setToast({ text: `${sg.name} Rp${num(sg.default_amount!)} disimpan di HP, dikirim begitu ada sinyal` });
+    };
+    if (isOffline()) {
+      queue();
+      return;
+    }
     setBusyId(sg.id);
     try {
-      const res = await api<{ transaction: Txn }>("/finance/transactions", {
-        method: "POST",
-        body: {
-          account_id: acc.id, amount: sg.kind === "expense" ? -sg.default_amount : sg.default_amount, kind: sg.kind,
-          category_id: sg.category_id, note: sg.note ?? sg.name, tag_ids: sg.tag_ids, template_id: sg.id,
-        },
-      });
+      const res = await api<{ transaction: Txn }>("/finance/transactions", { method: "POST", idempotencyKey: key, body });
       const id = res.transaction.id;
       setToast({
         text: `${sg.name} Rp${num(sg.default_amount)} dicatat`,
@@ -100,13 +123,22 @@ export default function TransaksiPage() {
       });
       refreshAfterMoneyChange(qc);
     } catch (e) {
-      setToast({ text: e instanceof ApiError ? Object.values(e.fields)[0] ?? e.message : String(e) });
+      if (e instanceof ApiError && e.status === 0) queue();
+      else setToast({ text: e instanceof ApiError ? Object.values(e.fields)[0] ?? e.message : String(e) });
     } finally {
       setBusyId(null);
     }
   };
 
   const h = home.data;
+  const fromShortcut = useRef(typeof window !== "undefined" && new URLSearchParams(window.location.search).has("catat"));
+  useEffect(() => {
+    if (!fromShortcut.current || !h?.has_accounts) return;
+    fromShortcut.current = false;
+    window.history.replaceState(null, "", "/");
+    setSheet({ mode: "new" });
+  }, [h?.has_accounts]);
+  const pending = shownPeriod ? outbox.filter((x) => x.txn_date >= shownPeriod.start && x.txn_date <= shownPeriod.end) : [];
   const accounts = accountsQ.data?.accounts ?? [];
   const categories = categoriesQ.data?.categories ?? [];
   const error = home.error ?? accountsQ.error ?? categoriesQ.error ?? txq.error;
@@ -117,11 +149,12 @@ export default function TransaksiPage() {
   return (
     <main className="screen" data-page="transaksi">
       <header className="topbar">
-        <div className="topbar-date">{h ? longToday(h.today) : " "}</div>
+        <div className="topbar-date">{h ? longToday(today) : " "}</div>
+        <SyncPill />
         <ThemeToggle />
       </header>
 
-      {error && error.status !== 401 && (
+      {error && error.status !== 401 && !(offline && error.status === 0) && (
         <div className="banner-error" role="alert">
           <span style={{ flex: 1 }}>{error.message}</span>
           <button className="chip" onClick={retry}>Coba lagi</button>
@@ -155,7 +188,8 @@ export default function TransaksiPage() {
             </p>
           )}
 
-          {h && <Ledger txns={txns} today={h.today} icons={icons} onOpen={(t) => setSheet({ mode: "open", txn: t })} />}
+          {h && <Ledger txns={txns} pending={pending} today={today} icons={icons}
+            onOpen={(t) => setSheet({ mode: "open", txn: t })} onOpenPending={() => setQueueOpen(true)} />}
           <div ref={sentinel} aria-hidden="true" />
           {isFetchingNextPage && <p style={{ textAlign: "center", fontSize: 13, color: "var(--muted)" }}>Memuat…</p>}
         </div>
@@ -171,7 +205,7 @@ export default function TransaksiPage() {
           <ReadOnlySheet txn={sheet.txn} onClose={() => setSheet(null)} onSaved={saved} />
         ) : (
           <EntrySheet
-            today={h.today}
+            today={today}
             accounts={accounts}
             categories={categories}
             favorites={h.top_categories}
@@ -184,6 +218,7 @@ export default function TransaksiPage() {
           />
         )
       )}
+      {queueOpen && <SyncSheet offline={offline} items={outbox} onClose={() => setQueueOpen(false)} />}
       {toast && (
         <Toast text={toast.text} onDone={() => setToast(null)}
           action={toast.undo ? { label: "Batal", onClick: toast.undo } : undefined} />

@@ -24,6 +24,7 @@ export default function LoginPage() {
         const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
         await api("/auth/register", { method: "POST", body: { email, password, display_name: name, timezone } });
       }
+      navigator.serviceWorker?.controller?.postMessage({ type: "clear-api" });
       router.replace(mode === "register" ? "/wallet" : "/");
     } catch (err) {
       setError(err instanceof ApiError ? err : new ApiError(0, "unknown", String(err)));

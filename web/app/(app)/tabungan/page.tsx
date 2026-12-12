@@ -7,6 +7,7 @@ import { MONTHS, longToday, num, parseDate } from "@/lib/format";
 import { eventRange, eventWhen, goalPlan, goalStatus } from "@/lib/savings";
 import { refreshAfterMoneyChange, useAccounts, useCategories, useEvents, useGoals } from "@/lib/queries";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { SyncPill } from "@/components/SyncPill";
 import { Toast } from "@/components/Toast";
 import { EventSheet, GoalBar, GoalFormSheet, GoalSheet } from "@/components/SavingsSheets";
 
@@ -49,6 +50,7 @@ export default function TabunganPage() {
     <main className="screen" data-page="tabungan" style={{ paddingBottom: 110 }}>
       <header className="topbar">
         <div className="topbar-date">{today ? longToday(today) : " "}</div>
+        <SyncPill />
         <ThemeToggle />
       </header>
       <h1 className="disp page-title">Tabungan</h1>

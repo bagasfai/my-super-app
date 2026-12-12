@@ -6,6 +6,7 @@ import type { Account, AccountKind } from "@/lib/types";
 import { daysBetween, num, shortDate, toISODate } from "@/lib/format";
 import { refreshAfterMoneyChange, useAccounts } from "@/lib/queries";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { SyncPill } from "@/components/SyncPill";
 import { Toast } from "@/components/Toast";
 import { Glyph, Sliders } from "@/components/Icons";
 import { AccountSheet, AddAccountSheet, TransferSheet } from "@/components/WalletSheets";
@@ -53,6 +54,7 @@ export default function WalletPage() {
     <main className="screen" style={{ paddingBottom: 110 }}>
       <header className="topbar">
         <div className="topbar-date" />
+        <SyncPill />
         <ThemeToggle />
       </header>
       <h1 className="disp page-title">Wallet</h1>

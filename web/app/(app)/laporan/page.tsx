@@ -6,6 +6,7 @@ import { MONTHS, longToday, num, parseDate, periodLabel, shortDate, toISODate } 
 import { linePath, niceMax, shortRp, versusNormal } from "@/lib/reports";
 import { useReport, useTags } from "@/lib/queries";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { SyncPill } from "@/components/SyncPill";
 import { ChevronLeft, ChevronRight } from "@/components/Icons";
 
 export default function LaporanPage() {
@@ -22,6 +23,7 @@ export default function LaporanPage() {
     <main className="screen" style={{ paddingBottom: 110 }}>
       <header className="topbar">
         <div className="topbar-date">{r ? longToday(r.today) : " "}</div>
+        <SyncPill />
         <ThemeToggle />
       </header>
       <h1 className="disp page-title">Laporan</h1>

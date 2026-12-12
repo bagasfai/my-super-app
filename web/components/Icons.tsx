@@ -58,3 +58,9 @@ export const NavWallet = () => <Svg size={21} strokeWidth={2}><path d="M20 7H5a2
 export const NavBills = () => <Svg size={21} strokeWidth={2}><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></Svg>;
 export const NavSavings = () => <Svg size={21} strokeWidth={2}><path d="M19 5c-1.5 0-2.8 1.4-3 2-3.5-1.5-11-.3-11 5 0 1.8 0 3 2 4.5V20h4v-2h3v2h4v-4c1-.5 1.7-1 2-2h2v-4h-2c0-1-.5-1.5-1-2V5zM2 9v1a2 2 0 0 0 2 2" /></Svg>;
 export const NavReport = () => <Svg size={21} strokeWidth={2}><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></Svg>;
+export const CloudOff = () => (
+  <Svg size={15} strokeWidth={2.4}><path d="M2 2l20 20M5.8 5.9A6 6 0 0 0 7 18h10.5M20.7 15.6A4 4 0 0 0 17.5 9h-1A6 6 0 0 0 9.4 4.5" /></Svg>
+);
+export const Sync = () => (
+  <Svg size={15} strokeWidth={2.4}><path d="M21 12a9 9 0 0 1-15.5 6.3L3 16M3 12a9 9 0 0 1 15.5-6.3L21 8M21 3v5h-5M3 21v-5h5" /></Svg>
+);
