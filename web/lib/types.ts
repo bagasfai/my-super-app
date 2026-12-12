@@ -53,6 +53,9 @@ export interface Txn {
   event_name?: string | null;
   tags: string[];
   created_at: string;
+  installment_count?: number;
+  installment_monthly?: number;
+  installment_fee?: number;
 }
 
 export interface Period {
@@ -234,6 +237,7 @@ export interface Installment {
   next_due: string | null;
   last_due: string;
   closed: boolean;
+  origin_txn_id: string | null;
 }
 
 export interface Bills {
@@ -272,6 +276,7 @@ export interface Report {
   top: {
     id: string; txn_date: string; amount: number; note: string | null; category_name: string | null;
     category_color: string | null; account_name: string; merchant_name: string | null;
+    slice_no?: number; slice_of?: number; line: "purchase" | "interest" | "fee";
   }[];
 }
 

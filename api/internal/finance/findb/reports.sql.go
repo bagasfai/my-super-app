@@ -15,7 +15,7 @@ import (
 const reportCategoryTotals = `-- name: ReportCategoryTotals :many
 
 SELECT t.category_id, t.kind, COALESCE(SUM(t.amount), 0)::bigint AS total, COUNT(*)::int AS n
-FROM finance.transactions t
+FROM finance.txn_lines t
 WHERE t.user_id = $1 AND t.kind IN ('expense', 'income')
   AND t.txn_date BETWEEN $2 AND $3
   AND NOT EXISTS (SELECT 1 FROM finance.transaction_tags tt
@@ -73,7 +73,7 @@ const reportDaily = `-- name: ReportDaily :many
 SELECT t.txn_date,
        COALESCE(SUM(t.amount) FILTER (WHERE t.kind = 'income'), 0)::bigint AS income,
        COALESCE(-SUM(t.amount) FILTER (WHERE t.kind = 'expense'), 0)::bigint AS expense
-FROM finance.transactions t
+FROM finance.txn_lines t
 WHERE t.user_id = $1 AND t.kind IN ('expense', 'income')
   AND t.txn_date BETWEEN $2 AND $3
   AND NOT EXISTS (SELECT 1 FROM finance.transaction_tags tt
@@ -121,8 +121,8 @@ func (q *Queries) ReportDaily(ctx context.Context, arg ReportDailyParams) ([]Rep
 }
 
 const reportTopExpenses = `-- name: ReportTopExpenses :many
-SELECT t.id, t.txn_date, t.amount, t.note, t.category_id, a.name AS account_name, m.name AS merchant_name
-FROM finance.transactions t
+SELECT t.id, t.txn_date, t.amount, t.note, t.category_id, t.slice_no, t.slice_of, t.line, a.name AS account_name, m.name AS merchant_name
+FROM finance.txn_lines t
 JOIN finance.accounts a ON a.id = t.account_id
 LEFT JOIN finance.merchants m ON m.id = t.merchant_id
 WHERE t.user_id = $1 AND t.kind = 'expense'
@@ -147,6 +147,9 @@ type ReportTopExpensesRow struct {
 	Amount       int64
 	Note         *string
 	CategoryID   *uuid.UUID
+	SliceNo      int32
+	SliceOf      int32
+	Line         string
 	AccountName  string
 	MerchantName *string
 }
@@ -172,6 +175,9 @@ func (q *Queries) ReportTopExpenses(ctx context.Context, arg ReportTopExpensesPa
 			&i.Amount,
 			&i.Note,
 			&i.CategoryID,
+			&i.SliceNo,
+			&i.SliceOf,
+			&i.Line,
 			&i.AccountName,
 			&i.MerchantName,
 		); err != nil {

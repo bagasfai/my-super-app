@@ -287,3 +287,20 @@ type FinanceTransactionTag struct {
 	TransactionID uuid.UUID
 	TagID         uuid.UUID
 }
+
+type FinanceTxnLine struct {
+	ID         uuid.UUID
+	UserID     uuid.UUID
+	AccountID  uuid.UUID
+	TxnDate    time.Time
+	Amount     int64
+	Kind       string
+	CategoryID *uuid.UUID
+	MerchantID *uuid.UUID
+	Note       *string
+	BillID     *uuid.UUID
+	EventID    *uuid.UUID
+	SliceNo    int32
+	SliceOf    int32
+	Line       string
+}

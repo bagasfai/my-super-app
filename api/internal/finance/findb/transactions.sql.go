@@ -135,13 +135,15 @@ func (q *Queries) EarliestTxnDate(ctx context.Context, userID uuid.UUID) (time.T
 }
 
 const expensesOnDate = `-- name: ExpensesOnDate :many
-SELECT t.id, t.amount, t.note, c.name AS category_name, c.color AS category_color
-FROM finance.transactions t
+SELECT t.id, SUM(t.amount)::bigint AS amount, t.note, oc.name AS category_name, oc.color AS category_color
+FROM finance.txn_lines t
 JOIN finance.accounts a ON a.id = t.account_id
-LEFT JOIN finance.categories c ON c.id = t.category_id
+JOIN finance.transactions o ON o.id = t.id
+LEFT JOIN finance.categories oc ON oc.id = o.category_id
 WHERE t.user_id = $1 AND t.txn_date = $2 AND t.kind = 'expense' AND t.bill_id IS NULL AND t.event_id IS NULL
   AND (a.is_spendable OR a.is_liability)
-ORDER BY t.created_at
+GROUP BY t.id, t.note, oc.name, oc.color
+ORDER BY t.id
 `
 
 type ExpensesOnDateParams struct {
@@ -158,6 +160,7 @@ type ExpensesOnDateRow struct {
 }
 
 // Spending that counts against today: from money you can spend (or a card), not from savings.
+// A split card purchase shows once, as today's slice with its interest and fee.
 func (q *Queries) ExpensesOnDate(ctx context.Context, arg ExpensesOnDateParams) ([]ExpensesOnDateRow, error) {
 	rows, err := q.db.Query(ctx, expensesOnDate, arg.UserID, arg.TxnDate)
 	if err != nil {
@@ -241,6 +244,9 @@ SELECT t.id, t.account_id, t.txn_date, t.amount, t.kind, t.category_id, t.mercha
        pc.name AS category_parent_name,
        sa.id AS from_account_id,
        sa.name AS from_account_name,
+       COALESCE(ci.total_count, 0)::int AS installment_count,
+       COALESCE(ci.installment_amount, 0)::bigint AS installment_monthly,
+       COALESCE(ci.fee_amount, 0)::bigint AS installment_fee,
        COALESCE((SELECT array_agg(g.name ORDER BY g.name)::text[]
                  FROM finance.transaction_tags tt JOIN core.tags g ON g.id = tt.tag_id
                  WHERE tt.transaction_id = t.id), '{}')::text[] AS tags
@@ -249,6 +255,7 @@ JOIN finance.accounts a ON a.id = t.account_id
 LEFT JOIN finance.categories c ON c.id = t.category_id
 LEFT JOIN finance.categories pc ON pc.id = c.parent_id
 LEFT JOIN finance.events ev ON ev.id = t.event_id
+LEFT JOIN finance.installments ci ON ci.origin_txn_id = t.id
 LEFT JOIN LATERAL (
   SELECT s.account_id FROM finance.transactions s
   WHERE t.kind = 'transfer' AND t.amount > 0
@@ -305,6 +312,9 @@ type ListTransactionsRow struct {
 	CategoryParentName *string
 	FromAccountID      *uuid.UUID
 	FromAccountName    *string
+	InstallmentCount   int32
+	InstallmentMonthly int64
+	InstallmentFee     int64
 	Tags               []string
 }
 
@@ -351,6 +361,9 @@ func (q *Queries) ListTransactions(ctx context.Context, arg ListTransactionsPara
 			&i.CategoryParentName,
 			&i.FromAccountID,
 			&i.FromAccountName,
+			&i.InstallmentCount,
+			&i.InstallmentMonthly,
+			&i.InstallmentFee,
 			&i.Tags,
 		); err != nil {
 			return nil, err
@@ -414,7 +427,7 @@ const periodTotals = `-- name: PeriodTotals :one
 SELECT
   COALESCE(SUM(amount) FILTER (WHERE kind = 'income'), 0)::bigint AS income,
   COALESCE(-SUM(amount) FILTER (WHERE kind = 'expense'), 0)::bigint AS expense
-FROM finance.transactions
+FROM finance.txn_lines
 WHERE user_id = $1 AND txn_date BETWEEN $2 AND $3
 `
 

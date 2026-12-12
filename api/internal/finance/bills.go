@@ -69,6 +69,7 @@ type Installment struct {
 	NextDue           *httpx.Date `json:"next_due"`
 	LastDue           httpx.Date  `json:"last_due"`
 	Closed            bool        `json:"closed"`
+	OriginTxnID       *uuid.UUID  `json:"origin_txn_id"` // a card purchase the bank splits; the statement carries it
 }
 
 // Occurrence is one due date of a bill, with whether it has been paid.
@@ -237,6 +238,7 @@ func installmentView(in findb.FinanceInstallment, bill *findb.FinanceBill, paid 
 		ID: in.ID, AccountID: in.AccountID, Title: in.Title, Principal: in.Principal, InstallmentAmount: in.InstallmentAmount,
 		TotalCount: total, PaidCount: paid, PrincipalLeft: max(left, 0),
 		LastDue: httpx.NewDate(in.FirstDueDate.AddDate(0, total-1, 0)), Closed: in.ClosedAt != nil || paid >= total,
+		OriginTxnID: in.OriginTxnID,
 	}
 	if bill != nil {
 		v.BillID = &bill.ID
@@ -248,7 +250,7 @@ func installmentView(in findb.FinanceInstallment, bill *findb.FinanceBill, paid 
 	return v
 }
 
-func (bk billBook) installmentViews() []Installment {
+func (bk billBook) installmentViews(today time.Time) []Installment {
 	out := []Installment{}
 	billFor := map[uuid.UUID]*findb.FinanceBill{}
 	for i := range bk.bills {
@@ -258,6 +260,9 @@ func (bk billBook) installmentViews() []Installment {
 	}
 	for _, in := range bk.installments {
 		paid := int(in.PaidCountAtStart)
+		if in.OriginTxnID != nil && billFor[in.ID] == nil {
+			paid = BilledSlices(in.FirstDueDate, int(in.TotalCount), today)
+		}
 		if b := billFor[in.ID]; b != nil {
 			for _, py := range bk.payments[b.ID] {
 				if py.Status == "paid" {
@@ -308,7 +313,7 @@ func (s *Service) Bills(ctx context.Context, p platform.Principal) (BillsView, e
 	v := BillsView{
 		Today: httpx.NewDate(today), Period: per, NextPayday: httpx.NewDate(payday),
 		Occurrences: []Occurrence{}, Bills: []Bill{},
-		Installments: bk.installmentViews(),
+		Installments: bk.installmentViews(today),
 	}
 	// Paid ones from before this period are history, not news.
 	for _, o := range occ {

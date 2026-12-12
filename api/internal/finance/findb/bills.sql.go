@@ -13,7 +13,7 @@ import (
 )
 
 const cardCharges = `-- name: CardCharges :one
-SELECT COALESCE(-SUM(amount), 0)::bigint FROM finance.transactions
+SELECT COALESCE(-SUM(amount), 0)::bigint FROM finance.txn_lines
 WHERE user_id = $1 AND account_id = $2 AND kind <> 'transfer'
   AND txn_date BETWEEN $3 AND $4
 `
@@ -103,6 +103,42 @@ func (q *Queries) CreateBill(ctx context.Context, arg CreateBillParams) (Finance
 	return i, err
 }
 
+const createCardInstallment = `-- name: CreateCardInstallment :exec
+INSERT INTO finance.installments (id, user_id, account_id, title, principal, installment_amount, total_count,
+                                  first_due_date, origin_txn_id, fee_amount)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+`
+
+type CreateCardInstallmentParams struct {
+	ID                uuid.UUID
+	UserID            uuid.UUID
+	AccountID         uuid.UUID
+	Title             string
+	Principal         int64
+	InstallmentAmount int64
+	TotalCount        int16
+	FirstDueDate      time.Time
+	OriginTxnID       *uuid.UUID
+	FeeAmount         int64
+}
+
+// A card purchase split by the bank: the card statement asks for one slice a month, so no bill.
+func (q *Queries) CreateCardInstallment(ctx context.Context, arg CreateCardInstallmentParams) error {
+	_, err := q.db.Exec(ctx, createCardInstallment,
+		arg.ID,
+		arg.UserID,
+		arg.AccountID,
+		arg.Title,
+		arg.Principal,
+		arg.InstallmentAmount,
+		arg.TotalCount,
+		arg.FirstDueDate,
+		arg.OriginTxnID,
+		arg.FeeAmount,
+	)
+	return err
+}
+
 const createInstallment = `-- name: CreateInstallment :one
 INSERT INTO finance.installments (id, user_id, account_id, title, principal, installment_amount, total_count,
                                   paid_count_at_start, first_due_date, fee_amount)
@@ -178,6 +214,20 @@ func (q *Queries) CreatePayment(ctx context.Context, arg CreatePaymentParams) er
 		arg.Status,
 		arg.PaidOn,
 	)
+	return err
+}
+
+const deleteInstallmentForTxn = `-- name: DeleteInstallmentForTxn :exec
+DELETE FROM finance.installments WHERE origin_txn_id = $1 AND user_id = $2
+`
+
+type DeleteInstallmentForTxnParams struct {
+	OriginTxnID *uuid.UUID
+	UserID      uuid.UUID
+}
+
+func (q *Queries) DeleteInstallmentForTxn(ctx context.Context, arg DeleteInstallmentForTxnParams) error {
+	_, err := q.db.Exec(ctx, deleteInstallmentForTxn, arg.OriginTxnID, arg.UserID)
 	return err
 }
 
@@ -278,6 +328,36 @@ type GetInstallmentParams struct {
 
 func (q *Queries) GetInstallment(ctx context.Context, arg GetInstallmentParams) (FinanceInstallment, error) {
 	row := q.db.QueryRow(ctx, getInstallment, arg.ID, arg.UserID)
+	var i FinanceInstallment
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.AccountID,
+		&i.Title,
+		&i.Principal,
+		&i.InstallmentAmount,
+		&i.TotalCount,
+		&i.PaidCountAtStart,
+		&i.FirstDueDate,
+		&i.FeeAmount,
+		&i.OriginTxnID,
+		&i.ClosedAt,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const getInstallmentForTxn = `-- name: GetInstallmentForTxn :one
+SELECT id, user_id, account_id, title, principal, installment_amount, total_count, paid_count_at_start, first_due_date, fee_amount, origin_txn_id, closed_at, created_at FROM finance.installments WHERE origin_txn_id = $1 AND user_id = $2
+`
+
+type GetInstallmentForTxnParams struct {
+	OriginTxnID *uuid.UUID
+	UserID      uuid.UUID
+}
+
+func (q *Queries) GetInstallmentForTxn(ctx context.Context, arg GetInstallmentForTxnParams) (FinanceInstallment, error) {
+	row := q.db.QueryRow(ctx, getInstallmentForTxn, arg.OriginTxnID, arg.UserID)
 	var i FinanceInstallment
 	err := row.Scan(
 		&i.ID,

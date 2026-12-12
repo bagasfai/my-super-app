@@ -123,11 +123,11 @@ export default function LaporanPage() {
               </div>
               <ol className="top-list">
                 {r.top.map((t) => (
-                  <li key={t.id}>
+                  <li key={`${t.id}-${t.line}-${t.slice_no ?? 0}`}>
                     <span className="top-dot" style={{ background: `var(--${t.category_color ?? "ube"})` }} aria-hidden="true" />
                     <span style={{ flex: 1, minWidth: 0 }}>
-                      <span className="line-name" style={{ display: "block" }}>{t.note || t.merchant_name || t.category_name || "Tanpa catatan"}</span>
-                      <span className="line-sub">{[t.category_name, t.account_name, shortDate(t.txn_date)].filter(Boolean).join(", ")}</span>
+                      <span className="line-name" style={{ display: "block" }}>{topTitle(t)}</span>
+                      <span className="line-sub">{[t.line === "fee" ? null : t.slice_of ? `${t.line === "interest" ? "Bunga cicilan" : "Cicilan"} ${t.slice_no} dari ${t.slice_of}` : null, t.line === "purchase" ? t.category_name : null, t.account_name, shortDate(t.txn_date)].filter(Boolean).join(", ")}</span>
                     </span>
                     <span className="tn line-left">{num(t.amount)}</span>
                   </li>
@@ -305,4 +305,11 @@ function CashFlow({ points, selected }: { points: Report["cash_flow"]; selected?
       </details>
     </figure>
   );
+}
+
+function topTitle(t: Report["top"][number]): string {
+  const name = t.note || t.merchant_name || (t.line === "purchase" ? t.category_name : null) || "Tanpa catatan";
+  if (t.line === "interest") return `Bunga ${name}`;
+  if (t.line === "fee") return `Biaya admin ${name}`;
+  return name;
 }

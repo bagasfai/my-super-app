@@ -11,6 +11,7 @@ import { Calendar } from "./Calendar";
 import { ChevronDown } from "./Icons";
 import { swatch } from "./CategoryBadge";
 import { accountSub, leafCategories } from "@/lib/categories";
+import { SPLIT_CHOICES, SPLIT_MAX, SPLIT_MIN, rupiahInput, splitSummary } from "@/lib/instalments";
 
 
 type Kind = "expense" | "income";
@@ -48,6 +49,13 @@ export function EntrySheet({ today, accounts, categories, favorites, defaultAcco
   useEffect(() => {
     if (!eventTouched.current) setEventId(eventsFor(events, date).covering?.id ?? null);
   }, [date, events]);
+  const [split, setSplit] = useState(editing?.installment_count ?? 0);
+  const [splitOther, setSplitOther] = useState(!!split && !(SPLIT_CHOICES as readonly number[]).includes(split));
+  const [monthly, setMonthly] = useState(() => {
+    const m = editing?.installment_monthly ?? 0;
+    return editing?.installment_count && m === Math.trunc(Math.abs(editing.amount) / editing.installment_count) ? 0 : m;
+  });
+  const [fee, setFee] = useState(editing?.installment_fee ?? 0);
   const [picker, setPicker] = useState<Picker>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -59,6 +67,10 @@ export function EntrySheet({ today, accounts, categories, favorites, defaultAcco
   const acc = active.find((a) => a.id === accId) ?? null;
   const amount = parseInt(digits || "0", 10);
   const favs = kind === "expense" ? favorites : cats.slice(0, 3);
+  const canSplit = kind === "expense" && acc?.kind === "credit_card";
+  const splitCount = canSplit ? split : 0;
+  const summary = splitCount ? splitSummary(amount, splitCount, date, monthly, fee) : null;
+  const splitBody = { installment_count: splitCount, installment_monthly: splitCount ? monthly : 0, installment_fee: splitCount ? fee : 0 };
 
   useEffect(() => {
     if (catTouched.current || note.trim().length < 3) return;
@@ -101,6 +113,14 @@ export function EntrySheet({ today, accounts, categories, favorites, defaultAcco
       setError(!acc ? "Pilih akun dulu." : !cat ? "Pilih kategori dulu." : "Isi nominalnya dulu.");
       return;
     }
+    if (splitCount && (splitCount < SPLIT_MIN || splitCount > SPLIT_MAX)) {
+      setError(`Cicilan ${SPLIT_MIN} sampai ${SPLIT_MAX} bulan.`);
+      return;
+    }
+    if (summary?.tooLow) {
+      setError(summary.line);
+      return;
+    }
     setSaving(true);
     setError(null);
     const signedAmount = kind === "expense" ? -amount : amount;
@@ -108,7 +128,10 @@ export function EntrySheet({ today, accounts, categories, favorites, defaultAcco
       if (editing) {
         await api(`/finance/transactions/${editing.id}`, {
           method: "PATCH",
-          body: { account_id: acc.id, txn_date: date, amount: signedAmount, category_id: cat.id, note, event_id: kind === "expense" ? eventId : null },
+          body: {
+            account_id: acc.id, txn_date: date, amount: signedAmount, category_id: cat.id, note,
+            event_id: kind === "expense" ? eventId : null, ...splitBody,
+          },
         });
         onSaved("Perubahan disimpan");
       } else {
@@ -117,11 +140,12 @@ export function EntrySheet({ today, accounts, categories, favorites, defaultAcco
           idempotencyKey: idemKey,
           body: {
             account_id: acc.id, txn_date: date, amount: signedAmount, kind, category_id: cat.id, note,
-            event_id: kind === "expense" ? eventId : null,
+            event_id: kind === "expense" ? eventId : null, ...splitBody,
             ...(template ? { template_id: template.id, tag_ids: template.tag_ids } : {}),
           },
         });
-        onSaved(kind === "expense" ? `Pengeluaran Rp${num(amount)} dicatat` : `Pemasukan Rp${num(amount)} dicatat`);
+        onSaved(kind === "income" ? `Pemasukan Rp${num(amount)} dicatat`
+          : splitCount ? `Pengeluaran Rp${num(amount)} dicatat, dicicil ${splitCount} bulan` : `Pengeluaran Rp${num(amount)} dicatat`);
       }
     } catch (e) {
       setError(e instanceof ApiError ? Object.values(e.fields)[0] ?? e.message : String(e));
@@ -196,6 +220,57 @@ export function EntrySheet({ today, accounts, categories, favorites, defaultAcco
               {e.name}
             </button>
           ))}
+        </div>
+      )}
+      {canSplit && (
+        <div className="split-pick">
+          <div className="ev-pick scroll" role="group" aria-label="Cicilan kartu">
+            <span>Cicilan</span>
+            <button type="button" className="chip" aria-pressed={splitCount === 0}
+              style={{ background: splitCount === 0 ? "var(--ube)" : "var(--field)" }}
+              onClick={() => { setSplit(0); setSplitOther(false); }}>
+              Penuh
+            </button>
+            {SPLIT_CHOICES.map((n) => (
+              <button key={n} type="button" className="chip" aria-pressed={!splitOther && splitCount === n}
+                style={{ background: !splitOther && splitCount === n ? "var(--ube)" : "var(--field)" }}
+                onClick={() => { setSplit(n); setSplitOther(false); }}>
+                {n}x
+              </button>
+            ))}
+            <button type="button" className="chip" aria-pressed={splitOther}
+              style={{ background: splitOther ? "var(--ube)" : "var(--field)" }}
+              onClick={() => { setSplitOther(true); if (!splitCount || (SPLIT_CHOICES as readonly number[]).includes(splitCount)) setSplit(24); }}>
+              Lainnya
+            </button>
+          </div>
+          {splitOther && (
+            <label className="split-other">
+              <input className="field tn" type="number" inputMode="numeric" min={SPLIT_MIN} max={SPLIT_MAX} aria-label="Berapa kali cicilan"
+                value={split || ""} onChange={(e) => setSplit(Math.min(SPLIT_MAX, Math.max(0, parseInt(e.target.value || "0", 10))))} />
+              <span>kali, {SPLIT_MIN} sampai {SPLIT_MAX}</span>
+            </label>
+          )}
+          {splitCount > 0 && (
+            <>
+              <div className="split-costs">
+                <label>
+                  <span>Tagihan per bulan</span>
+                  <input className="field tn" inputMode="numeric" placeholder="Kosong = tanpa bunga"
+                    value={monthly ? num(monthly) : ""} onChange={(e) => setMonthly(rupiahInput(e.target.value))} />
+                </label>
+                <label>
+                  <span>Biaya admin</span>
+                  <input className="field tn" inputMode="numeric" placeholder="0"
+                    value={fee ? num(fee) : ""} onChange={(e) => setFee(rupiahInput(e.target.value))} />
+                </label>
+              </div>
+              <p className="split-line tn" role="status" data-warn={summary?.tooLow || undefined}>
+                {summary ? summary.line : "Isi nominalnya dulu untuk melihat cicilan per bulan."}
+                {summary?.note && <span> {summary.note}</span>}
+              </p>
+            </>
+          )}
         </div>
       )}
       <span className="sr-only" role="status">{ruleName && cat ? `Kategori ${cat.name} diisi dari aturan ${ruleName}` : ""}</span>

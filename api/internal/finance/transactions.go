@@ -38,6 +38,9 @@ type Txn struct {
 	EventName       *string    `json:"event_name"`
 	Tags            []string   `json:"tags"`
 	CreatedAt       time.Time  `json:"created_at"`
+	InstallmentOf   int        `json:"installment_count,omitempty"` // months a card purchase is split into
+	InstallmentPer  int64      `json:"installment_monthly,omitempty"` // what the bank bills a month, interest included
+	InstallmentFee  int64      `json:"installment_fee,omitempty"`
 }
 
 func toTxn(r findb.ListTransactionsRow) Txn {
@@ -46,7 +49,8 @@ func toTxn(r findb.ListTransactionsRow) Txn {
 		TxnDate: httpx.NewDate(r.TxnDate), Amount: r.Amount, Kind: r.Kind, CategoryID: r.CategoryID,
 		CategoryName: r.CategoryName, CategoryParent: r.CategoryParentName, CategoryColor: r.CategoryColor,
 		Note: r.Note, TransferGroupID: r.TransferGroupID, Tags: r.Tags, CreatedAt: r.CreatedAt,
-		EventID: r.EventID, EventName: r.EventName,
+		EventID: r.EventID, EventName: r.EventName, InstallmentOf: int(r.InstallmentCount),
+		InstallmentPer: r.InstallmentMonthly, InstallmentFee: r.InstallmentFee,
 	}
 	if r.FromAccountID != nil {
 		t.FromAccountID = r.FromAccountID
@@ -149,6 +153,10 @@ type CreateTxnInput struct {
 	TagIDs     []uuid.UUID `json:"tag_ids"`
 	TemplateID *uuid.UUID  `json:"template_id"` // set when the entry came from a suggestion
 	EventID    *uuid.UUID  `json:"event_id"`    // files the expense under an Acara
+	// InstallmentCount splits a credit card purchase into monthly slices in reports and statements.
+	InstallmentCount   int16 `json:"installment_count"`
+	InstallmentMonthly int64 `json:"installment_monthly"` // billed a month, interest included; 0 = interest-free
+	InstallmentFee     int64 `json:"installment_fee"`     // one-time admin fee
 }
 
 // checkRefs validates that every referenced row belongs to the user. IDs from the body are never trusted.
@@ -251,6 +259,9 @@ func (s *Service) CreateTransaction(ctx context.Context, p platform.Principal, i
 		if err := checkEvent(ctx, q, p, f, in.EventID, in.Kind); err != nil {
 			return err
 		}
+		if err := checkCardInstalment(ctx, q, p, f, in.AccountID, in.Kind, in.Amount, in.split()); err != nil {
+			return err
+		}
 		if in.TemplateID != nil {
 			if _, err := q.GetTemplate(ctx, findb.GetTemplateParams{ID: *in.TemplateID, UserID: p.UserID}); dbx.IsNotFound(err) {
 				f.Add("template_id", "template tidak ditemukan")
@@ -279,6 +290,15 @@ func (s *Service) CreateTransaction(ctx context.Context, p platform.Principal, i
 		if err := syncEventAllocation(ctx, q, p, id, in.EventID, in.AccountID, in.Amount, in.TxnDate.Time); err != nil {
 			return err
 		}
+		if in.InstallmentCount > 0 {
+			title, err := instalmentTitle(ctx, q, p, in.Note, in.CategoryID)
+			if err != nil {
+				return err
+			}
+			if err := syncCardInstalment(ctx, q, p, id, in.AccountID, in.TxnDate.Time, in.Amount, title, in.split()); err != nil {
+				return err
+			}
+		}
 		var err error
 		out, err = getTxn(ctx, q, p.UserID, id)
 		return err
@@ -294,6 +314,14 @@ type UpdateTxnInput struct {
 	Note       *string      `json:"note"`
 	TagIDs     *[]uuid.UUID `json:"tag_ids"`
 	EventID    OptionalID   `json:"event_id"` // null clears, left out keeps
+	// InstallmentCount: left out keeps the split, 0 removes it.
+	InstallmentCount   *int16 `json:"installment_count"`
+	InstallmentMonthly *int64 `json:"installment_monthly"`
+	InstallmentFee     *int64 `json:"installment_fee"`
+}
+
+func (in CreateTxnInput) split() CardSplit {
+	return CardSplit{Count: in.InstallmentCount, Monthly: in.InstallmentMonthly, Fee: in.InstallmentFee}
 }
 
 // UpdateTransaction is a PATCH: fields left out keep their value.
@@ -350,11 +378,43 @@ func (s *Service) UpdateTransaction(ctx context.Context, p platform.Principal, i
 				return err
 			}
 		}
+		var split CardSplit
+		plan, err := q.GetInstallmentForTxn(ctx, findb.GetInstallmentForTxnParams{OriginTxnID: &id, UserID: p.UserID})
+		if err == nil {
+			split = CardSplit{Count: plan.TotalCount, Monthly: plan.InstallmentAmount, Fee: plan.FeeAmount}
+			if split.Monthly == -cur.Amount/int64(split.Count) {
+				split.Monthly = 0 // interest-free stays interest-free when the amount changes
+			}
+		} else if !dbx.IsNotFound(err) {
+			return err
+		}
+		hadSplit := split.Count > 0
+		if in.InstallmentCount != nil {
+			split.Count = *in.InstallmentCount
+		}
+		if in.InstallmentMonthly != nil {
+			split.Monthly = *in.InstallmentMonthly
+		}
+		if in.InstallmentFee != nil {
+			split.Fee = *in.InstallmentFee
+		}
+		if err := checkCardInstalment(ctx, q, p, f, next.AccountID, cur.Kind, next.Amount, split); err != nil {
+			return err
+		}
 		if err := f.Err(); err != nil {
 			return err
 		}
 		if _, err := q.UpdateTransaction(ctx, next); err != nil {
 			return err
+		}
+		if split.Count > 0 || hadSplit {
+			title, err := instalmentTitle(ctx, q, p, next.Note, next.CategoryID)
+			if err != nil {
+				return err
+			}
+			if err := syncCardInstalment(ctx, q, p, id, next.AccountID, next.TxnDate, next.Amount, title, split); err != nil {
+				return err
+			}
 		}
 		if err := syncEventAllocation(ctx, q, p, id, next.EventID, next.AccountID, next.Amount, next.TxnDate); err != nil {
 			return err

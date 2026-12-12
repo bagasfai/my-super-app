@@ -91,11 +91,13 @@ export default function TagihanPage() {
                       <span className="line-name">{i.title}</span>
                       <span className="tn" style={{ fontSize: 13, color: "var(--muted)" }}>lunas {MONTHS[parseDate(i.last_due).getMonth()]} {parseDate(i.last_due).getFullYear()}</span>
                     </div>
-                    <div className="pips" role="img" aria-label={`${i.paid_count} dari ${i.total_count} cicilan lunas`}>
+                    <div className="pips" role="img" aria-label={`${i.paid_count} dari ${i.total_count} cicilan ${i.origin_txn_id ? "masuk tagihan kartu" : "lunas"}`}>
                       {Array.from({ length: i.total_count }, (_, n) => <span key={n} data-paid={n < i.paid_count} />)}
                     </div>
                     <div className="tn" style={{ fontSize: 13, color: "var(--muted)" }}>
-                      {i.paid_count} dari {i.total_count} lunas, sisa pokok {num(i.principal_left)}, {num(i.installment_amount)} per bulan
+                      {i.origin_txn_id
+                        ? `Cicilan kartu, ${i.paid_count} dari ${i.total_count} sudah masuk tagihan, sisa ${num(i.principal_left)}, ${num(i.installment_amount)} per bulan`
+                        : `${i.paid_count} dari ${i.total_count} lunas, sisa pokok ${num(i.principal_left)}, ${num(i.installment_amount)} per bulan`}
                     </div>
                   </div>
                 ))}

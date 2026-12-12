@@ -4,6 +4,18 @@ INSERT INTO finance.installments (id, user_id, account_id, title, principal, ins
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 RETURNING *;
 
+-- name: CreateCardInstallment :exec
+-- A card purchase split by the bank: the card statement asks for one slice a month, so no bill.
+INSERT INTO finance.installments (id, user_id, account_id, title, principal, installment_amount, total_count,
+                                  first_due_date, origin_txn_id, fee_amount)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10);
+
+-- name: GetInstallmentForTxn :one
+SELECT * FROM finance.installments WHERE origin_txn_id = $1 AND user_id = $2;
+
+-- name: DeleteInstallmentForTxn :exec
+DELETE FROM finance.installments WHERE origin_txn_id = $1 AND user_id = $2;
+
 -- name: ListInstallments :many
 SELECT * FROM finance.installments WHERE user_id = $1 ORDER BY first_due_date;
 
@@ -75,7 +87,7 @@ WHERE transaction_id IN (
 -- name: CardCharges :one
 -- What a statement asks for: everything charged to the card in the window, minus refunds.
 -- Payments into the card are transfers, so they are left out.
-SELECT COALESCE(-SUM(amount), 0)::bigint FROM finance.transactions
+SELECT COALESCE(-SUM(amount), 0)::bigint FROM finance.txn_lines
 WHERE user_id = $1 AND account_id = $2 AND kind <> 'transfer'
   AND txn_date BETWEEN sqlc.arg(from_date) AND sqlc.arg(to_date);
 
