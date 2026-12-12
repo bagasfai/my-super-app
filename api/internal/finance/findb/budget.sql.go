@@ -152,12 +152,14 @@ func (q *Queries) EnsurePeriodRow(ctx context.Context, arg EnsurePeriodRowParams
 
 const expensesForBudget = `-- name: ExpensesForBudget :many
 SELECT t.id, t.txn_date, t.amount, t.category_id, c.parent_id AS parent_category_id,
+       (a.is_spendable OR a.is_liability)::bool AS from_wallet,
        COALESCE(array_agg(tt.tag_id ORDER BY tt.tag_id) FILTER (WHERE tt.tag_id IS NOT NULL), '{}')::uuid[] AS tag_ids
 FROM finance.transactions t
+JOIN finance.accounts a ON a.id = t.account_id
 LEFT JOIN finance.categories c ON c.id = t.category_id
 LEFT JOIN finance.transaction_tags tt ON tt.transaction_id = t.id
-WHERE t.user_id = $1 AND t.kind = 'expense' AND t.bill_id IS NULL AND t.txn_date BETWEEN $2 AND $3
-GROUP BY t.id, c.parent_id
+WHERE t.user_id = $1 AND t.kind = 'expense' AND t.bill_id IS NULL AND t.event_id IS NULL AND t.txn_date BETWEEN $2 AND $3
+GROUP BY t.id, c.parent_id, a.is_spendable, a.is_liability
 `
 
 type ExpensesForBudgetParams struct {
@@ -172,6 +174,7 @@ type ExpensesForBudgetRow struct {
 	Amount           int64
 	CategoryID       *uuid.UUID
 	ParentCategoryID *uuid.UUID
+	FromWallet       bool
 	TagIds           []uuid.UUID
 }
 
@@ -190,6 +193,7 @@ func (q *Queries) ExpensesForBudget(ctx context.Context, arg ExpensesForBudgetPa
 			&i.Amount,
 			&i.CategoryID,
 			&i.ParentCategoryID,
+			&i.FromWallet,
 			&i.TagIds,
 		); err != nil {
 			return nil, err

@@ -117,6 +117,14 @@ func (s *Service) SafeToSpend(ctx context.Context, p platform.Principal) (SafeSp
 		if err != nil {
 			return err
 		}
+		planned, err := s.plannedSavings(ctx, q, p, rp.Period)
+		if err != nil {
+			return err
+		}
+		events, err := s.eventReserve(ctx, q, p, rp.End)
+		if err != nil {
+			return err
+		}
 		rows, err := q.ExpensesOnDate(ctx, findb.ExpensesOnDateParams{UserID: p.UserID, TxnDate: today})
 		if err != nil {
 			return err
@@ -125,7 +133,7 @@ func (s *Service) SafeToSpend(ctx context.Context, p platform.Principal) (SafeSp
 		for _, r := range rows {
 			items = append(items, TodayExpense{ID: r.ID, Amount: r.Amount, Note: r.Note, CategoryName: r.CategoryName, CategoryColor: r.CategoryColor, Routine: routineToday[r.ID]})
 		}
-		in = SafeSpendInput{StartOfDayBalance: start, UnpaidBills: bills, RoutineReserve: reserve, DaysLeft: daysBetween(today, rp.End) + 1, SpentToday: spentToday}
+		in = SafeSpendInput{StartOfDayBalance: start, UnpaidBills: bills, RoutineReserve: reserve, PlannedSavings: planned, EventReserve: events, DaysLeft: daysBetween(today, rp.End) + 1, SpentToday: spentToday}
 		return nil
 	})
 	if err != nil {

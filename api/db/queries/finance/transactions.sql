@@ -1,6 +1,6 @@
 -- name: CreateTransaction :one
-INSERT INTO finance.transactions (id, user_id, account_id, txn_date, amount, kind, category_id, merchant_id, note, transfer_group_id, bill_id, template_id)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+INSERT INTO finance.transactions (id, user_id, account_id, txn_date, amount, kind, category_id, merchant_id, note, transfer_group_id, bill_id, template_id, event_id)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
 RETURNING *;
 
 -- name: AddTransactionTag :exec
@@ -22,8 +22,9 @@ ORDER BY amount;
 -- Satu baris per kejadian. Transfer punya dua kaki (− dan +); kalau collapse_transfers,
 -- kaki minus disembunyikan dan kaki plus bawa nama akun asal.
 SELECT t.id, t.account_id, t.txn_date, t.amount, t.kind, t.category_id, t.merchant_id,
-       t.note, t.transfer_group_id, t.created_at,
+       t.note, t.transfer_group_id, t.created_at, t.event_id,
        a.name AS account_name,
+       ev.name AS event_name,
        c.name AS category_name,
        c.color AS category_color,
        pc.name AS category_parent_name,
@@ -36,6 +37,7 @@ FROM finance.transactions t
 JOIN finance.accounts a ON a.id = t.account_id
 LEFT JOIN finance.categories c ON c.id = t.category_id
 LEFT JOIN finance.categories pc ON pc.id = c.parent_id
+LEFT JOIN finance.events ev ON ev.id = t.event_id
 LEFT JOIN LATERAL (
   SELECT s.account_id FROM finance.transactions s
   WHERE t.kind = 'transfer' AND t.amount > 0
@@ -48,6 +50,7 @@ WHERE t.user_id = sqlc.arg(user_id)
   AND (sqlc.narg(from_date)::date IS NULL OR t.txn_date >= sqlc.narg(from_date))
   AND (sqlc.narg(to_date)::date IS NULL OR t.txn_date <= sqlc.narg(to_date))
   AND (sqlc.narg(account_id)::uuid IS NULL OR t.account_id = sqlc.narg(account_id))
+  AND (sqlc.narg(event_id)::uuid IS NULL OR t.event_id = sqlc.narg(event_id))
   AND (sqlc.narg(category_id)::uuid IS NULL OR t.category_id = sqlc.narg(category_id) OR c.parent_id = sqlc.narg(category_id))
   AND (sqlc.narg(q)::text IS NULL OR t.note ILIKE '%' || sqlc.narg(q) || '%' OR c.name ILIKE '%' || sqlc.narg(q) || '%')
   AND NOT (sqlc.arg(collapse_transfers)::bool AND t.kind = 'transfer' AND t.amount < 0)
@@ -64,6 +67,7 @@ SET account_id  = $3,
     category_id = $6,
     merchant_id = $7,
     note        = $8,
+    event_id    = $9,
     updated_at  = now()
 WHERE id = $1 AND user_id = $2
 RETURNING *;
@@ -82,10 +86,13 @@ FROM finance.transactions
 WHERE user_id = $1 AND txn_date BETWEEN sqlc.arg(from_date) AND sqlc.arg(to_date);
 
 -- name: ExpensesOnDate :many
+-- Spending that counts against today: from money you can spend (or a card), not from savings.
 SELECT t.id, t.amount, t.note, c.name AS category_name, c.color AS category_color
 FROM finance.transactions t
+JOIN finance.accounts a ON a.id = t.account_id
 LEFT JOIN finance.categories c ON c.id = t.category_id
-WHERE t.user_id = $1 AND t.txn_date = $2 AND t.kind = 'expense' AND t.bill_id IS NULL
+WHERE t.user_id = $1 AND t.txn_date = $2 AND t.kind = 'expense' AND t.bill_id IS NULL AND t.event_id IS NULL
+  AND (a.is_spendable OR a.is_liability)
 ORDER BY t.created_at;
 
 -- name: EarliestTxnDate :one

@@ -7,7 +7,7 @@ import type { Category, Suggestion, Txn } from "@/lib/types";
 import { api, ApiError } from "@/lib/api";
 import { num } from "@/lib/format";
 import { longToday } from "@/lib/format";
-import { refreshAfterMoneyChange, useAccounts, useCategories, useHome, usePeriod, useTransactions } from "@/lib/queries";
+import { refreshAfterMoneyChange, useAccounts, useCategories, useEvents, useHome, usePeriod, useTransactions } from "@/lib/queries";
 import { SafeHeader } from "@/components/SafeHeader";
 import { PeriodCard } from "@/components/PeriodCard";
 import { Ledger } from "@/components/Ledger";
@@ -27,6 +27,7 @@ export default function TransaksiPage() {
   const home = useHome();
   const accountsQ = useAccounts();
   const categoriesQ = useCategories();
+  const eventsQ = useEvents();
   const period = usePeriod(around);
   const shownPeriod = around ? period.data : home.data?.period;
 
@@ -177,6 +178,7 @@ export default function TransaksiPage() {
             defaultAccountId={h.last_account_id}
             editing={sheet.mode === "open" ? sheet.txn : undefined}
             template={sheet.mode === "new" ? sheet.template : undefined}
+            events={eventsQ.data?.events}
             onClose={() => setSheet(null)}
             onSaved={saved}
           />

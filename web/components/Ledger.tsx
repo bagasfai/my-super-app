@@ -54,6 +54,7 @@ export function Ledger({ txns, today, icons, onOpen }: {
                       <div className="row-title">{title(t)}</div>
                       <div className="row-sub">
                         {sub(t)}
+                        {t.event_name && <span className="row-event">{t.event_name}</span>}
                         {t.tags.map((g) => <span key={g} style={{ marginLeft: 6, color: "var(--link)", fontWeight: 700 }}>#{g}</span>)}
                       </div>
                     </div>

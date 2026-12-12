@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { NavBills, NavBudget, NavList, NavReport, NavWallet } from "./Icons";
+import { NavBills, NavBudget, NavList, NavReport, NavSavings, NavWallet } from "./Icons";
 
 const items = [
   { href: "/", label: "Transaksi", Icon: NavList },
   { href: "/anggaran", label: "Anggaran", Icon: NavBudget },
   { href: "/wallet", label: "Wallet", Icon: NavWallet },
   { href: "/tagihan", label: "Tagihan", Icon: NavBills },
+  { href: "/tabungan", label: "Tabungan", Icon: NavSavings },
   { href: "/laporan", label: "Laporan", Icon: NavReport },
 ];
 

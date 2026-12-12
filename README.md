@@ -84,3 +84,13 @@ After editing SQL in `api/db/queries`, run `make sqlc`.
 - On Transaksi a tile with an amount and account saves in one tap (with Batal in the toast); one without opens the form filled in. Transactions keep `template_id`; deleting a template keeps them.
 - Rules (`match`/`fill` jsonb, decoded into `RuleMatch`/`RuleFill`) only fill the form. `POST /finance/transactions/prefill` returns the first active match by priority; the form fills the category unless you picked one yourself, and says which rule did it.
 - Manage both at `/atur`.
+
+## Tabungan + Acara
+
+- A goal lives in one account (normally a savings account). `goal_allocations` hold +in / −out amounts; one that moved money links its transfer leg (`transaction_id`, cascade), so undoing it deletes the transfer.
+- Allocated money in an account can't exceed its balance, and taking out can't exceed what the goal holds. "Sudah terkumpul" on create is an `opening` allocation: it counts as saved, not as this period's saving.
+- `per_period` is the plan per payday period. A in safe-to-spend = for each goal, min(plan − moved in this period, target − saved).
+- An event (Acara) has dates, lines (amount + optional category) and optionally a goal that pays for it. Expenses with `event_id` stay out of the daily number and the budget. Each expense goes on the line with its category (or parent's), else the first line with no category, else "Lainnya".
+- E in safe-to-spend = remaining budget of events not paid from a goal, that haven't ended and start before payday. A goal-paid expense from the goal's account takes the money out of the goal automatically.
+- Expenses paid from a non-spendable account (savings) don't count against today either.
+- Screen: `/tabungan`; the entry form shows Acara chips, on by default when the date falls in an event.

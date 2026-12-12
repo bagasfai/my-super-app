@@ -146,6 +146,51 @@ type FinanceCategory struct {
 	ArchivedAt *time.Time
 }
 
+type FinanceEvent struct {
+	ID        uuid.UUID
+	UserID    uuid.UUID
+	Name      string
+	StartDate time.Time
+	EndDate   time.Time
+	GoalID    *uuid.UUID
+	Notes     *string
+	CreatedAt time.Time
+}
+
+type FinanceEventLine struct {
+	ID         uuid.UUID
+	EventID    uuid.UUID
+	Name       string
+	Amount     int64
+	CategoryID *uuid.UUID
+	SortOrder  int32
+}
+
+type FinanceGoal struct {
+	ID           uuid.UUID
+	UserID       uuid.UUID
+	Name         string
+	TargetAmount int64
+	TargetDate   *time.Time
+	AccountID    uuid.UUID
+	PerPeriod    int64
+	Color        *string
+	ArchivedAt   *time.Time
+	CreatedAt    time.Time
+}
+
+type FinanceGoalAllocation struct {
+	ID            uuid.UUID
+	UserID        uuid.UUID
+	GoalID        uuid.UUID
+	AllocDate     time.Time
+	Amount        int64
+	TransactionID *uuid.UUID
+	Opening       bool
+	Note          *string
+	CreatedAt     time.Time
+}
+
 type FinanceInstallment struct {
 	ID                uuid.UUID
 	UserID            uuid.UUID
@@ -235,6 +280,7 @@ type FinanceTransaction struct {
 	UpdatedAt       time.Time
 	BillID          *uuid.UUID
 	TemplateID      *uuid.UUID
+	EventID         *uuid.UUID
 }
 
 type FinanceTransactionTag struct {

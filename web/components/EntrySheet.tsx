@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, ApiError, newKey } from "@/lib/api";
-import type { Account, Category, Prefill, Template, Txn } from "@/lib/types";
+import type { Acara, Account, Category, Prefill, Template, Txn } from "@/lib/types";
+import { eventsFor } from "@/lib/savings";
 import { dayShort, num, shortDate } from "@/lib/format";
 import { Sheet } from "./Sheet";
 import { AmountDisplay, Keypad } from "./Keypad";
@@ -15,7 +16,7 @@ import { accountSub, leafCategories } from "@/lib/categories";
 type Kind = "expense" | "income";
 type Picker = null | "date" | "cat" | "acc";
 
-export function EntrySheet({ today, accounts, categories, favorites, defaultAccountId, editing, template, onClose, onSaved }: {
+export function EntrySheet({ today, accounts, categories, favorites, defaultAccountId, editing, template, events = [], onClose, onSaved }: {
   today: string;
   accounts: Account[];
   categories: Category[];
@@ -23,6 +24,7 @@ export function EntrySheet({ today, accounts, categories, favorites, defaultAcco
   defaultAccountId: string | null;
   editing?: Txn;
   template?: Template & { use_account_id?: string | null };
+  events?: Acara[];
   onClose: () => void;
   onSaved: (msg: string) => void;
 }) {
@@ -40,6 +42,12 @@ export function EntrySheet({ today, accounts, categories, favorites, defaultAcco
   const [note, setNote] = useState(editing?.note ?? template?.note ?? template?.name ?? "");
   const [ruleName, setRuleName] = useState<string | null>(null);
   const catTouched = useRef(!!editing || !!template);
+  const evPick = eventsFor(events, date);
+  const [eventId, setEventId] = useState<string | null>(editing ? editing.event_id ?? null : evPick.covering?.id ?? null);
+  const eventTouched = useRef(!!editing);
+  useEffect(() => {
+    if (!eventTouched.current) setEventId(eventsFor(events, date).covering?.id ?? null);
+  }, [date, events]);
   const [picker, setPicker] = useState<Picker>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -100,7 +108,7 @@ export function EntrySheet({ today, accounts, categories, favorites, defaultAcco
       if (editing) {
         await api(`/finance/transactions/${editing.id}`, {
           method: "PATCH",
-          body: { account_id: acc.id, txn_date: date, amount: signedAmount, category_id: cat.id, note },
+          body: { account_id: acc.id, txn_date: date, amount: signedAmount, category_id: cat.id, note, event_id: kind === "expense" ? eventId : null },
         });
         onSaved("Perubahan disimpan");
       } else {
@@ -109,6 +117,7 @@ export function EntrySheet({ today, accounts, categories, favorites, defaultAcco
           idempotencyKey: idemKey,
           body: {
             account_id: acc.id, txn_date: date, amount: signedAmount, kind, category_id: cat.id, note,
+            event_id: kind === "expense" ? eventId : null,
             ...(template ? { template_id: template.id, tag_ids: template.tag_ids } : {}),
           },
         });
@@ -177,6 +186,18 @@ export function EntrySheet({ today, accounts, categories, favorites, defaultAcco
       </div>
 
       <input className="field" aria-label="Catatan" placeholder="Catatan (opsional)" value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} />
+      {kind === "expense" && evPick.open.length > 0 && (
+        <div className="ev-pick scroll" role="group" aria-label="Masuk acara">
+          <span>Acara</span>
+          {evPick.open.map((e) => (
+            <button key={e.id} type="button" className="chip" aria-pressed={eventId === e.id}
+              style={{ background: eventId === e.id ? "var(--gula)" : "var(--field)" }}
+              onClick={() => { eventTouched.current = true; setEventId(eventId === e.id ? null : e.id); }}>
+              {e.name}
+            </button>
+          ))}
+        </div>
+      )}
       <span className="sr-only" role="status">{ruleName && cat ? `Kategori ${cat.name} diisi dari aturan ${ruleName}` : ""}</span>
 
       {error && <div className="field-error" role="alert">{error}</div>}

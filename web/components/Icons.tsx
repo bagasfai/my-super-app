@@ -56,4 +56,5 @@ export const NavList = () => <Svg size={21} strokeWidth={2}><path d="M8 6h13M8 1
 export const NavBudget = () => <Svg size={21} strokeWidth={2}><path d="M21 12a9 9 0 1 1-9-9v9z" /><path d="M15 3.5A9 9 0 0 1 20.5 9H15z" /></Svg>;
 export const NavWallet = () => <Svg size={21} strokeWidth={2}><path d="M20 7H5a2 2 0 0 1 0-4h13v4" /><path d="M3 5v14a2 2 0 0 0 2 2h15V7" /><path d="M16 14h.01" /></Svg>;
 export const NavBills = () => <Svg size={21} strokeWidth={2}><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></Svg>;
+export const NavSavings = () => <Svg size={21} strokeWidth={2}><path d="M19 5c-1.5 0-2.8 1.4-3 2-3.5-1.5-11-.3-11 5 0 1.8 0 3 2 4.5V20h4v-2h3v2h4v-4c1-.5 1.7-1 2-2h2v-4h-2c0-1-.5-1.5-1-2V5zM2 9v1a2 2 0 0 0 2 2" /></Svg>;
 export const NavReport = () => <Svg size={21} strokeWidth={2}><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></Svg>;

@@ -49,6 +49,8 @@ export interface Txn {
   category_color: string | null;
   note: string | null;
   transfer_group_id: string | null;
+  event_id?: string | null;
+  event_name?: string | null;
   tags: string[];
   created_at: string;
 }
@@ -271,4 +273,76 @@ export interface Report {
     id: string; txn_date: string; amount: number; note: string | null; category_name: string | null;
     category_color: string | null; account_name: string; merchant_name: string | null;
   }[];
+}
+
+export interface Goal {
+  id: string;
+  name: string;
+  target_amount: number;
+  target_date: string | null;
+  account_id: string;
+  account_name: string;
+  per_period: number;
+  color: string | null;
+  archived: boolean;
+  saved: number;
+  moved_in_period: number;
+  due_this_period: number;
+  suggested_per_period: number;
+  reached: boolean;
+}
+
+export interface SavingsAccount {
+  id: string;
+  name: string;
+  balance: number;
+  allocated: number;
+  free: number;
+}
+
+export interface Goals {
+  today: string;
+  period: Period;
+  planned_savings: number;
+  goals: Goal[];
+  accounts: SavingsAccount[];
+}
+
+export interface Allocation {
+  id: string;
+  date: string;
+  amount: number;
+  note: string | null;
+  moved: boolean;
+  from_event: boolean;
+}
+
+export interface EventLine {
+  id: string | null;
+  name: string;
+  amount: number;
+  category_id: string | null;
+  spent: number;
+}
+
+export interface Acara {
+  id: string;
+  name: string;
+  start_date: string;
+  end_date: string;
+  days: number;
+  status: "upcoming" | "ongoing" | "done";
+  goal_id: string | null;
+  goal_name: string | null;
+  notes: string | null;
+  budget: number;
+  spent: number;
+  reserved: number;
+  lines: EventLine[];
+}
+
+export interface Events {
+  today: string;
+  event_reserve: number;
+  events: Acara[];
 }

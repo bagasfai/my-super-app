@@ -3,6 +3,7 @@ package finance
 import (
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"strings"
 	"time"
 
@@ -33,6 +34,8 @@ type Txn struct {
 	CategoryColor   *string    `json:"category_color"`
 	Note            *string    `json:"note"`
 	TransferGroupID *uuid.UUID `json:"transfer_group_id"`
+	EventID         *uuid.UUID `json:"event_id"`
+	EventName       *string    `json:"event_name"`
 	Tags            []string   `json:"tags"`
 	CreatedAt       time.Time  `json:"created_at"`
 }
@@ -43,6 +46,7 @@ func toTxn(r findb.ListTransactionsRow) Txn {
 		TxnDate: httpx.NewDate(r.TxnDate), Amount: r.Amount, Kind: r.Kind, CategoryID: r.CategoryID,
 		CategoryName: r.CategoryName, CategoryParent: r.CategoryParentName, CategoryColor: r.CategoryColor,
 		Note: r.Note, TransferGroupID: r.TransferGroupID, Tags: r.Tags, CreatedAt: r.CreatedAt,
+		EventID: r.EventID, EventName: r.EventName,
 	}
 	if r.FromAccountID != nil {
 		t.FromAccountID = r.FromAccountID
@@ -57,6 +61,7 @@ type TxnFilter struct {
 	From       *time.Time
 	To         *time.Time
 	AccountID  *uuid.UUID
+	EventID    *uuid.UUID
 	CategoryID *uuid.UUID
 	Q          *string
 	Cursor     string
@@ -89,7 +94,7 @@ func (s *Service) ListTransactions(ctx context.Context, p platform.Principal, f 
 		limit = 50
 	}
 	params := findb.ListTransactionsParams{
-		UserID: p.UserID, FromDate: f.From, ToDate: f.To, AccountID: f.AccountID, CategoryID: f.CategoryID, Q: f.Q,
+		UserID: p.UserID, FromDate: f.From, ToDate: f.To, AccountID: f.AccountID, EventID: f.EventID, CategoryID: f.CategoryID, Q: f.Q,
 		CollapseTransfers: f.AccountID == nil,
 		RowLimit:          limit + 1, // one extra row tells us whether there is a next page
 	}
@@ -143,6 +148,7 @@ type CreateTxnInput struct {
 	Note       *string     `json:"note"`
 	TagIDs     []uuid.UUID `json:"tag_ids"`
 	TemplateID *uuid.UUID  `json:"template_id"` // set when the entry came from a suggestion
+	EventID    *uuid.UUID  `json:"event_id"`    // files the expense under an Acara
 }
 
 // checkRefs validates that every referenced row belongs to the user. IDs from the body are never trusted.
@@ -242,6 +248,9 @@ func (s *Service) CreateTransaction(ctx context.Context, p platform.Principal, i
 		if err := s.checkRefs(ctx, q, p, f, in.AccountID, in.CategoryID, in.Kind, in.TagIDs); err != nil {
 			return err
 		}
+		if err := checkEvent(ctx, q, p, f, in.EventID, in.Kind); err != nil {
+			return err
+		}
 		if in.TemplateID != nil {
 			if _, err := q.GetTemplate(ctx, findb.GetTemplateParams{ID: *in.TemplateID, UserID: p.UserID}); dbx.IsNotFound(err) {
 				f.Add("template_id", "template tidak ditemukan")
@@ -255,7 +264,7 @@ func (s *Service) CreateTransaction(ctx context.Context, p platform.Principal, i
 		id, _ := uuid.NewV7()
 		if _, err := q.CreateTransaction(ctx, findb.CreateTransactionParams{
 			ID: id, UserID: p.UserID, AccountID: in.AccountID, TxnDate: in.TxnDate.Time, Amount: in.Amount,
-			Kind: in.Kind, CategoryID: in.CategoryID, Note: cleanNote(in.Note), TemplateID: in.TemplateID,
+			Kind: in.Kind, CategoryID: in.CategoryID, Note: cleanNote(in.Note), TemplateID: in.TemplateID, EventID: in.EventID,
 		}); err != nil {
 			return err
 		}
@@ -265,6 +274,9 @@ func (s *Service) CreateTransaction(ctx context.Context, p platform.Principal, i
 			}
 		}
 		if err := s.syncSalary(ctx, q, p, id, in.Kind, in.CategoryID, in.TxnDate.Time, false); err != nil {
+			return err
+		}
+		if err := syncEventAllocation(ctx, q, p, id, in.EventID, in.AccountID, in.Amount, in.TxnDate.Time); err != nil {
 			return err
 		}
 		var err error
@@ -281,6 +293,7 @@ type UpdateTxnInput struct {
 	CategoryID *uuid.UUID   `json:"category_id"`
 	Note       *string      `json:"note"`
 	TagIDs     *[]uuid.UUID `json:"tag_ids"`
+	EventID    OptionalID   `json:"event_id"` // null clears, left out keeps
 }
 
 // UpdateTransaction is a PATCH: fields left out keep their value.
@@ -300,7 +313,10 @@ func (s *Service) UpdateTransaction(ctx context.Context, p platform.Principal, i
 		}
 		next := findb.UpdateTransactionParams{
 			ID: id, UserID: p.UserID, AccountID: cur.AccountID, TxnDate: cur.TxnDate, Amount: cur.Amount,
-			CategoryID: cur.CategoryID, MerchantID: cur.MerchantID, Note: cur.Note,
+			CategoryID: cur.CategoryID, MerchantID: cur.MerchantID, Note: cur.Note, EventID: cur.EventID,
+		}
+		if in.EventID.Set {
+			next.EventID = in.EventID.Value
 		}
 		if in.AccountID != nil {
 			next.AccountID = *in.AccountID
@@ -329,10 +345,18 @@ func (s *Service) UpdateTransaction(ctx context.Context, p platform.Principal, i
 		if err := s.checkRefs(ctx, q, p, f, next.AccountID, next.CategoryID, cur.Kind, tags); err != nil {
 			return err
 		}
+		if in.EventID.Set {
+			if err := checkEvent(ctx, q, p, f, next.EventID, cur.Kind); err != nil {
+				return err
+			}
+		}
 		if err := f.Err(); err != nil {
 			return err
 		}
 		if _, err := q.UpdateTransaction(ctx, next); err != nil {
+			return err
+		}
+		if err := syncEventAllocation(ctx, q, p, id, next.EventID, next.AccountID, next.Amount, next.TxnDate); err != nil {
 			return err
 		}
 		if err := s.syncSalary(ctx, q, p, id, cur.Kind, next.CategoryID, next.TxnDate, false); err != nil {
@@ -454,4 +478,40 @@ func (s *Service) CreateTransfer(ctx context.Context, p platform.Principal, in T
 		return err
 	})
 	return out, err
+}
+
+// OptionalID tells a JSON null apart from a field that was left out, for PATCH.
+type OptionalID struct {
+	Set   bool
+	Value *uuid.UUID
+}
+
+func (o *OptionalID) UnmarshalJSON(b []byte) error {
+	o.Set = true
+	if string(b) == "null" {
+		o.Value = nil
+		return nil
+	}
+	var id uuid.UUID
+	if err := json.Unmarshal(b, &id); err != nil {
+		return err
+	}
+	o.Value = &id
+	return nil
+}
+
+func checkEvent(ctx context.Context, q *findb.Queries, p platform.Principal, f httpx.Fields, id *uuid.UUID, kind string) error {
+	if id == nil {
+		return nil
+	}
+	if kind != "expense" {
+		f.Add("event_id", "cuma pengeluaran yang bisa masuk Acara")
+		return nil
+	}
+	if _, err := q.GetEvent(ctx, findb.GetEventParams{ID: *id, UserID: p.UserID}); dbx.IsNotFound(err) {
+		f.Add("event_id", "acara tidak ditemukan")
+	} else if err != nil {
+		return err
+	}
+	return nil
 }

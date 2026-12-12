@@ -37,9 +37,9 @@ func (q *Queries) ClearTransactionTags(ctx context.Context, transactionID uuid.U
 }
 
 const createTransaction = `-- name: CreateTransaction :one
-INSERT INTO finance.transactions (id, user_id, account_id, txn_date, amount, kind, category_id, merchant_id, note, transfer_group_id, bill_id, template_id)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
-RETURNING id, user_id, account_id, txn_date, amount, kind, category_id, merchant_id, note, transfer_group_id, created_at, updated_at, bill_id, template_id
+INSERT INTO finance.transactions (id, user_id, account_id, txn_date, amount, kind, category_id, merchant_id, note, transfer_group_id, bill_id, template_id, event_id)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+RETURNING id, user_id, account_id, txn_date, amount, kind, category_id, merchant_id, note, transfer_group_id, created_at, updated_at, bill_id, template_id, event_id
 `
 
 type CreateTransactionParams struct {
@@ -55,6 +55,7 @@ type CreateTransactionParams struct {
 	TransferGroupID *uuid.UUID
 	BillID          *uuid.UUID
 	TemplateID      *uuid.UUID
+	EventID         *uuid.UUID
 }
 
 func (q *Queries) CreateTransaction(ctx context.Context, arg CreateTransactionParams) (FinanceTransaction, error) {
@@ -71,6 +72,7 @@ func (q *Queries) CreateTransaction(ctx context.Context, arg CreateTransactionPa
 		arg.TransferGroupID,
 		arg.BillID,
 		arg.TemplateID,
+		arg.EventID,
 	)
 	var i FinanceTransaction
 	err := row.Scan(
@@ -88,6 +90,7 @@ func (q *Queries) CreateTransaction(ctx context.Context, arg CreateTransactionPa
 		&i.UpdatedAt,
 		&i.BillID,
 		&i.TemplateID,
+		&i.EventID,
 	)
 	return i, err
 }
@@ -134,8 +137,10 @@ func (q *Queries) EarliestTxnDate(ctx context.Context, userID uuid.UUID) (time.T
 const expensesOnDate = `-- name: ExpensesOnDate :many
 SELECT t.id, t.amount, t.note, c.name AS category_name, c.color AS category_color
 FROM finance.transactions t
+JOIN finance.accounts a ON a.id = t.account_id
 LEFT JOIN finance.categories c ON c.id = t.category_id
-WHERE t.user_id = $1 AND t.txn_date = $2 AND t.kind = 'expense' AND t.bill_id IS NULL
+WHERE t.user_id = $1 AND t.txn_date = $2 AND t.kind = 'expense' AND t.bill_id IS NULL AND t.event_id IS NULL
+  AND (a.is_spendable OR a.is_liability)
 ORDER BY t.created_at
 `
 
@@ -152,6 +157,7 @@ type ExpensesOnDateRow struct {
 	CategoryColor *string
 }
 
+// Spending that counts against today: from money you can spend (or a card), not from savings.
 func (q *Queries) ExpensesOnDate(ctx context.Context, arg ExpensesOnDateParams) ([]ExpensesOnDateRow, error) {
 	rows, err := q.db.Query(ctx, expensesOnDate, arg.UserID, arg.TxnDate)
 	if err != nil {
@@ -179,7 +185,7 @@ func (q *Queries) ExpensesOnDate(ctx context.Context, arg ExpensesOnDateParams) 
 }
 
 const getTransaction = `-- name: GetTransaction :one
-SELECT id, user_id, account_id, txn_date, amount, kind, category_id, merchant_id, note, transfer_group_id, created_at, updated_at, bill_id, template_id FROM finance.transactions WHERE id = $1 AND user_id = $2
+SELECT id, user_id, account_id, txn_date, amount, kind, category_id, merchant_id, note, transfer_group_id, created_at, updated_at, bill_id, template_id, event_id FROM finance.transactions WHERE id = $1 AND user_id = $2
 `
 
 type GetTransactionParams struct {
@@ -205,6 +211,7 @@ func (q *Queries) GetTransaction(ctx context.Context, arg GetTransactionParams) 
 		&i.UpdatedAt,
 		&i.BillID,
 		&i.TemplateID,
+		&i.EventID,
 	)
 	return i, err
 }
@@ -226,8 +233,9 @@ func (q *Queries) LastExpenseAccount(ctx context.Context, userID uuid.UUID) (uui
 
 const listTransactions = `-- name: ListTransactions :many
 SELECT t.id, t.account_id, t.txn_date, t.amount, t.kind, t.category_id, t.merchant_id,
-       t.note, t.transfer_group_id, t.created_at,
+       t.note, t.transfer_group_id, t.created_at, t.event_id,
        a.name AS account_name,
+       ev.name AS event_name,
        c.name AS category_name,
        c.color AS category_color,
        pc.name AS category_parent_name,
@@ -240,6 +248,7 @@ FROM finance.transactions t
 JOIN finance.accounts a ON a.id = t.account_id
 LEFT JOIN finance.categories c ON c.id = t.category_id
 LEFT JOIN finance.categories pc ON pc.id = c.parent_id
+LEFT JOIN finance.events ev ON ev.id = t.event_id
 LEFT JOIN LATERAL (
   SELECT s.account_id FROM finance.transactions s
   WHERE t.kind = 'transfer' AND t.amount > 0
@@ -252,13 +261,14 @@ WHERE t.user_id = $1
   AND ($3::date IS NULL OR t.txn_date >= $3)
   AND ($4::date IS NULL OR t.txn_date <= $4)
   AND ($5::uuid IS NULL OR t.account_id = $5)
-  AND ($6::uuid IS NULL OR t.category_id = $6 OR c.parent_id = $6)
-  AND ($7::text IS NULL OR t.note ILIKE '%' || $7 || '%' OR c.name ILIKE '%' || $7 || '%')
-  AND NOT ($8::bool AND t.kind = 'transfer' AND t.amount < 0)
-  AND ($9::date IS NULL
-       OR (t.txn_date, t.id) < ($9::date, $10::uuid))
+  AND ($6::uuid IS NULL OR t.event_id = $6)
+  AND ($7::uuid IS NULL OR t.category_id = $7 OR c.parent_id = $7)
+  AND ($8::text IS NULL OR t.note ILIKE '%' || $8 || '%' OR c.name ILIKE '%' || $8 || '%')
+  AND NOT ($9::bool AND t.kind = 'transfer' AND t.amount < 0)
+  AND ($10::date IS NULL
+       OR (t.txn_date, t.id) < ($10::date, $11::uuid))
 ORDER BY t.txn_date DESC, t.id DESC
-LIMIT $11
+LIMIT $12
 `
 
 type ListTransactionsParams struct {
@@ -267,6 +277,7 @@ type ListTransactionsParams struct {
 	FromDate          *time.Time
 	ToDate            *time.Time
 	AccountID         *uuid.UUID
+	EventID           *uuid.UUID
 	CategoryID        *uuid.UUID
 	Q                 *string
 	CollapseTransfers bool
@@ -286,7 +297,9 @@ type ListTransactionsRow struct {
 	Note               *string
 	TransferGroupID    *uuid.UUID
 	CreatedAt          time.Time
+	EventID            *uuid.UUID
 	AccountName        string
+	EventName          *string
 	CategoryName       *string
 	CategoryColor      *string
 	CategoryParentName *string
@@ -304,6 +317,7 @@ func (q *Queries) ListTransactions(ctx context.Context, arg ListTransactionsPara
 		arg.FromDate,
 		arg.ToDate,
 		arg.AccountID,
+		arg.EventID,
 		arg.CategoryID,
 		arg.Q,
 		arg.CollapseTransfers,
@@ -329,7 +343,9 @@ func (q *Queries) ListTransactions(ctx context.Context, arg ListTransactionsPara
 			&i.Note,
 			&i.TransferGroupID,
 			&i.CreatedAt,
+			&i.EventID,
 			&i.AccountName,
+			&i.EventName,
 			&i.CategoryName,
 			&i.CategoryColor,
 			&i.CategoryParentName,
@@ -348,7 +364,7 @@ func (q *Queries) ListTransactions(ctx context.Context, arg ListTransactionsPara
 }
 
 const listTransactionsByGroup = `-- name: ListTransactionsByGroup :many
-SELECT id, user_id, account_id, txn_date, amount, kind, category_id, merchant_id, note, transfer_group_id, created_at, updated_at, bill_id, template_id FROM finance.transactions
+SELECT id, user_id, account_id, txn_date, amount, kind, category_id, merchant_id, note, transfer_group_id, created_at, updated_at, bill_id, template_id, event_id FROM finance.transactions
 WHERE user_id = $1 AND transfer_group_id = $2
 ORDER BY amount
 `
@@ -382,6 +398,7 @@ func (q *Queries) ListTransactionsByGroup(ctx context.Context, arg ListTransacti
 			&i.UpdatedAt,
 			&i.BillID,
 			&i.TemplateID,
+			&i.EventID,
 		); err != nil {
 			return nil, err
 		}
@@ -450,9 +467,10 @@ SET account_id  = $3,
     category_id = $6,
     merchant_id = $7,
     note        = $8,
+    event_id    = $9,
     updated_at  = now()
 WHERE id = $1 AND user_id = $2
-RETURNING id, user_id, account_id, txn_date, amount, kind, category_id, merchant_id, note, transfer_group_id, created_at, updated_at, bill_id, template_id
+RETURNING id, user_id, account_id, txn_date, amount, kind, category_id, merchant_id, note, transfer_group_id, created_at, updated_at, bill_id, template_id, event_id
 `
 
 type UpdateTransactionParams struct {
@@ -464,6 +482,7 @@ type UpdateTransactionParams struct {
 	CategoryID *uuid.UUID
 	MerchantID *uuid.UUID
 	Note       *string
+	EventID    *uuid.UUID
 }
 
 func (q *Queries) UpdateTransaction(ctx context.Context, arg UpdateTransactionParams) (FinanceTransaction, error) {
@@ -476,6 +495,7 @@ func (q *Queries) UpdateTransaction(ctx context.Context, arg UpdateTransactionPa
 		arg.CategoryID,
 		arg.MerchantID,
 		arg.Note,
+		arg.EventID,
 	)
 	var i FinanceTransaction
 	err := row.Scan(
@@ -493,6 +513,7 @@ func (q *Queries) UpdateTransaction(ctx context.Context, arg UpdateTransactionPa
 		&i.UpdatedAt,
 		&i.BillID,
 		&i.TemplateID,
+		&i.EventID,
 	)
 	return i, err
 }

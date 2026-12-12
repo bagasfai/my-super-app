@@ -74,6 +74,17 @@ func (s *Service) Routes(r chi.Router) {
 	r.Method(http.MethodPatch, "/rules/{id}", h(s.handleUpdateRule))
 	r.Method(http.MethodDelete, "/rules/{id}", h(s.handleDeleteRule))
 	r.Method(http.MethodPost, "/transactions/prefill", h(s.handlePrefill))
+
+	r.Method(http.MethodGet, "/goals", h(s.handleGoals))
+	r.Method(http.MethodPost, "/goals", h(s.handleCreateGoal))
+	r.Method(http.MethodPatch, "/goals/{id}", h(s.handleUpdateGoal))
+	r.Method(http.MethodGet, "/goals/{id}/allocations", h(s.handleAllocations))
+	r.Method(http.MethodPost, "/goals/{id}/allocations", h(s.handleAllocate))
+	r.Method(http.MethodDelete, "/goals/{id}/allocations/{aid}", h(s.handleUndoAllocation))
+	r.Method(http.MethodGet, "/events", h(s.handleEvents))
+	r.Method(http.MethodPost, "/events", h(s.handleCreateEvent))
+	r.Method(http.MethodPatch, "/events/{id}", h(s.handleUpdateEvent))
+	r.Method(http.MethodDelete, "/events/{id}", h(s.handleDeleteEvent))
 }
 
 func idParam(r *http.Request) (uuid.UUID, error) {
@@ -326,7 +337,7 @@ func (s *Service) handleListTransactions(w http.ResponseWriter, r *http.Request)
 		n, _ := strconv.Atoi(v)
 		f.Limit = int32(n)
 	}
-	for key, dst := range map[string]**uuid.UUID{"account": &f.AccountID, "category": &f.CategoryID} {
+	for key, dst := range map[string]**uuid.UUID{"event": &f.EventID, "account": &f.AccountID, "category": &f.CategoryID} {
 		if v := q.Get(key); v != "" {
 			id, err := uuid.Parse(v)
 			if err != nil {

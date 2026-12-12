@@ -152,14 +152,14 @@ func (s *Service) spend(ctx context.Context, q *findb.Queries, p platform.Princi
 		switch {
 		case !ok:
 			sp.unbudgeted += amt
-			if r.TxnDate.Equal(day) {
+			if r.TxnDate.Equal(day) && r.FromWallet {
 				sp.onDayOther += amt
 			}
 		default:
 			sp.byLine[line] += amt
 			if r.TxnDate.Before(day) {
 				sp.beforeDay[line] += amt
-			} else if r.TxnDate.Equal(day) {
+			} else if r.TxnDate.Equal(day) && r.FromWallet {
 				sp.onDayByLine[line] += amt
 				sp.onDayTxns[r.ID] = line
 			}
