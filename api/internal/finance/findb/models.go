@@ -72,6 +72,67 @@ type FinanceAccount struct {
 	CreatedAt    time.Time
 }
 
+type FinanceBill struct {
+	ID               uuid.UUID
+	UserID           uuid.UUID
+	Name             string
+	Kind             string
+	Amount           *int64
+	Frequency        string
+	DueDay           int16
+	DueMonth         *int16
+	PayFromAccountID *uuid.UUID
+	CategoryID       *uuid.UUID
+	CardAccountID    *uuid.UUID
+	InstallmentID    *uuid.UUID
+	StartsOn         time.Time
+	EndsOn           *time.Time
+	RemindDaysBefore int16
+	ArchivedAt       *time.Time
+	CreatedAt        time.Time
+}
+
+type FinanceBillPayment struct {
+	BillID        uuid.UUID
+	DueDate       time.Time
+	TransactionID *uuid.UUID
+	Amount        int64
+	Status        string
+	PaidOn        time.Time
+}
+
+type FinanceBudgetLine struct {
+	ID               uuid.UUID
+	PlanID           uuid.UUID
+	Name             string
+	Amount           int64
+	ReserveRemaining bool
+	Rollover         bool
+	SortOrder        int32
+	CreatedAt        time.Time
+}
+
+type FinanceBudgetLineCategory struct {
+	LineID     uuid.UUID
+	PlanID     uuid.UUID
+	CategoryID uuid.UUID
+}
+
+type FinanceBudgetLineTag struct {
+	LineID uuid.UUID
+	PlanID uuid.UUID
+	TagID  uuid.UUID
+}
+
+type FinanceBudgetPlan struct {
+	ID         uuid.UUID
+	UserID     uuid.UUID
+	Name       string
+	Source     string
+	ArchivedAt *time.Time
+	CreatedAt  time.Time
+}
+
 type FinanceCategory struct {
 	ID         uuid.UUID
 	UserID     uuid.UUID
@@ -85,11 +146,36 @@ type FinanceCategory struct {
 	ArchivedAt *time.Time
 }
 
+type FinanceInstallment struct {
+	ID                uuid.UUID
+	UserID            uuid.UUID
+	AccountID         uuid.UUID
+	Title             string
+	Principal         int64
+	InstallmentAmount int64
+	TotalCount        int16
+	PaidCountAtStart  int16
+	FirstDueDate      time.Time
+	FeeAmount         int64
+	OriginTxnID       *uuid.UUID
+	ClosedAt          *time.Time
+	CreatedAt         time.Time
+}
+
 type FinanceMerchant struct {
 	ID                uuid.UUID
 	UserID            uuid.UUID
 	Name              string
 	DefaultCategoryID *uuid.UUID
+}
+
+type FinancePeriod struct {
+	ID            uuid.UUID
+	UserID        uuid.UUID
+	ExpectedStart time.Time
+	StartDate     time.Time
+	SalaryTxnID   *uuid.UUID
+	PlanID        *uuid.UUID
 }
 
 type FinanceSetting struct {
@@ -98,6 +184,7 @@ type FinanceSetting struct {
 	PaydayShift          string
 	HolidayCountry       string
 	CountCollectiveLeave bool
+	DefaultPlanID        *uuid.UUID
 }
 
 type FinanceTransaction struct {
@@ -113,6 +200,7 @@ type FinanceTransaction struct {
 	TransferGroupID *uuid.UUID
 	CreatedAt       time.Time
 	UpdatedAt       time.Time
+	BillID          *uuid.UUID
 }
 
 type FinanceTransactionTag struct {

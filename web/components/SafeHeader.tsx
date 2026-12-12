@@ -12,6 +12,8 @@ export function SafeHeader({ s }: { s: SafeToSpend }) {
   const daily = Math.max(s.daily, 1);
   const pct = Math.min(100, Math.round((s.spent_today / daily) * 100));
   const payday = s.days_left <= 1 ? "gajian besok" : `gajian ${s.days_left} hari lagi`;
+  const counted = s.today_expenses.filter((x) => !x.routine);
+  const routineToday = s.today_expenses.filter((x) => x.routine).reduce((a, x) => a - x.amount, 0);
   const lines: [string, number][] = [
     ["Tagihan & cicilan sebelum gajian", s.unpaid_bills],
     ["Sisa anggaran rutin", s.routine_reserve],
@@ -29,8 +31,8 @@ export function SafeHeader({ s }: { s: SafeToSpend }) {
         <span style={{ fontSize: 28, fontWeight: 700 }}>{over ? "−" : ""}Rp</span>
         <span style={{ fontSize: 64, fontWeight: 800 }}>{num(s.left_today)}</span>
       </div>
-      <div style={{ marginTop: 14, height: 18, display: "flex", gap: 3 }} role="img" aria-label={`Terpakai ${pct} persen dari jatah hari ini`}>
-        {s.today_expenses.map((x, i) => (
+      <div style={{ marginTop: 14, height: 18, display: "flex", gap: 3, overflow: "hidden" }} role="img" aria-label={`Terpakai ${pct} persen dari jatah hari ini`}>
+        {counted.map((x, i) => (
           <div key={x.id} className="seg" style={{
             width: `${Math.max(2, Math.min(100, (-x.amount / daily) * 100)).toFixed(1)}%`,
             background: swatch(x.category_color), animationDelay: `${i * 0.12}s`,
@@ -54,7 +56,11 @@ export function SafeHeader({ s }: { s: SafeToSpend }) {
           ))}
           <span style={{ color: "var(--ink)", fontWeight: 700 }}>Dibagi {s.days_left} hari</span>
           <span style={{ color: "var(--ink)", fontWeight: 700 }}>{num(s.daily)}/hari</span>
-          <span style={{ gridColumn: "1 / -1", fontSize: 12 }}>Tagihan dan anggaran ikut dihitung begitu menu Anggaran dan Tagihan jadi.</span>
+          {routineToday > 0 && (
+            <span style={{ gridColumn: "1 / -1", fontSize: 12 }}>
+              Pengeluaran Rutin hari ini ({num(routineToday)}) diambil dari sisa anggaran rutin, jadi tidak mengurangi jatah harian.
+            </span>
+          )}
         </div>
       )}
     </section>

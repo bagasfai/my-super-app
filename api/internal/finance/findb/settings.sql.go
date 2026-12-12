@@ -21,7 +21,7 @@ func (q *Queries) CreateSettings(ctx context.Context, userID uuid.UUID) error {
 }
 
 const getSettings = `-- name: GetSettings :one
-SELECT user_id, payday_day, payday_shift, holiday_country, count_collective_leave FROM finance.settings WHERE user_id = $1
+SELECT user_id, payday_day, payday_shift, holiday_country, count_collective_leave, default_plan_id FROM finance.settings WHERE user_id = $1
 `
 
 func (q *Queries) GetSettings(ctx context.Context, userID uuid.UUID) (FinanceSetting, error) {
@@ -33,6 +33,7 @@ func (q *Queries) GetSettings(ctx context.Context, userID uuid.UUID) (FinanceSet
 		&i.PaydayShift,
 		&i.HolidayCountry,
 		&i.CountCollectiveLeave,
+		&i.DefaultPlanID,
 	)
 	return i, err
 }
@@ -43,7 +44,7 @@ SET payday_day             = COALESCE($2, payday_day),
     payday_shift           = COALESCE($3, payday_shift),
     count_collective_leave = COALESCE($4, count_collective_leave)
 WHERE user_id = $1
-RETURNING user_id, payday_day, payday_shift, holiday_country, count_collective_leave
+RETURNING user_id, payday_day, payday_shift, holiday_country, count_collective_leave, default_plan_id
 `
 
 type UpdateSettingsParams struct {
@@ -67,6 +68,7 @@ func (q *Queries) UpdateSettings(ctx context.Context, arg UpdateSettingsParams) 
 		&i.PaydayShift,
 		&i.HolidayCountry,
 		&i.CountCollectiveLeave,
+		&i.DefaultPlanID,
 	)
 	return i, err
 }

@@ -37,9 +37,9 @@ func (q *Queries) ClearTransactionTags(ctx context.Context, transactionID uuid.U
 }
 
 const createTransaction = `-- name: CreateTransaction :one
-INSERT INTO finance.transactions (id, user_id, account_id, txn_date, amount, kind, category_id, merchant_id, note, transfer_group_id)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-RETURNING id, user_id, account_id, txn_date, amount, kind, category_id, merchant_id, note, transfer_group_id, created_at, updated_at
+INSERT INTO finance.transactions (id, user_id, account_id, txn_date, amount, kind, category_id, merchant_id, note, transfer_group_id, bill_id)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+RETURNING id, user_id, account_id, txn_date, amount, kind, category_id, merchant_id, note, transfer_group_id, created_at, updated_at, bill_id
 `
 
 type CreateTransactionParams struct {
@@ -53,6 +53,7 @@ type CreateTransactionParams struct {
 	MerchantID      *uuid.UUID
 	Note            *string
 	TransferGroupID *uuid.UUID
+	BillID          *uuid.UUID
 }
 
 func (q *Queries) CreateTransaction(ctx context.Context, arg CreateTransactionParams) (FinanceTransaction, error) {
@@ -67,6 +68,7 @@ func (q *Queries) CreateTransaction(ctx context.Context, arg CreateTransactionPa
 		arg.MerchantID,
 		arg.Note,
 		arg.TransferGroupID,
+		arg.BillID,
 	)
 	var i FinanceTransaction
 	err := row.Scan(
@@ -82,6 +84,7 @@ func (q *Queries) CreateTransaction(ctx context.Context, arg CreateTransactionPa
 		&i.TransferGroupID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.BillID,
 	)
 	return i, err
 }
@@ -129,7 +132,7 @@ const expensesOnDate = `-- name: ExpensesOnDate :many
 SELECT t.id, t.amount, t.note, c.name AS category_name, c.color AS category_color
 FROM finance.transactions t
 LEFT JOIN finance.categories c ON c.id = t.category_id
-WHERE t.user_id = $1 AND t.txn_date = $2 AND t.kind = 'expense'
+WHERE t.user_id = $1 AND t.txn_date = $2 AND t.kind = 'expense' AND t.bill_id IS NULL
 ORDER BY t.created_at
 `
 
@@ -173,7 +176,7 @@ func (q *Queries) ExpensesOnDate(ctx context.Context, arg ExpensesOnDateParams) 
 }
 
 const getTransaction = `-- name: GetTransaction :one
-SELECT id, user_id, account_id, txn_date, amount, kind, category_id, merchant_id, note, transfer_group_id, created_at, updated_at FROM finance.transactions WHERE id = $1 AND user_id = $2
+SELECT id, user_id, account_id, txn_date, amount, kind, category_id, merchant_id, note, transfer_group_id, created_at, updated_at, bill_id FROM finance.transactions WHERE id = $1 AND user_id = $2
 `
 
 type GetTransactionParams struct {
@@ -197,6 +200,7 @@ func (q *Queries) GetTransaction(ctx context.Context, arg GetTransactionParams) 
 		&i.TransferGroupID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.BillID,
 	)
 	return i, err
 }
@@ -340,7 +344,7 @@ func (q *Queries) ListTransactions(ctx context.Context, arg ListTransactionsPara
 }
 
 const listTransactionsByGroup = `-- name: ListTransactionsByGroup :many
-SELECT id, user_id, account_id, txn_date, amount, kind, category_id, merchant_id, note, transfer_group_id, created_at, updated_at FROM finance.transactions
+SELECT id, user_id, account_id, txn_date, amount, kind, category_id, merchant_id, note, transfer_group_id, created_at, updated_at, bill_id FROM finance.transactions
 WHERE user_id = $1 AND transfer_group_id = $2
 ORDER BY amount
 `
@@ -372,6 +376,7 @@ func (q *Queries) ListTransactionsByGroup(ctx context.Context, arg ListTransacti
 			&i.TransferGroupID,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.BillID,
 		); err != nil {
 			return nil, err
 		}
@@ -442,7 +447,7 @@ SET account_id  = $3,
     note        = $8,
     updated_at  = now()
 WHERE id = $1 AND user_id = $2
-RETURNING id, user_id, account_id, txn_date, amount, kind, category_id, merchant_id, note, transfer_group_id, created_at, updated_at
+RETURNING id, user_id, account_id, txn_date, amount, kind, category_id, merchant_id, note, transfer_group_id, created_at, updated_at, bill_id
 `
 
 type UpdateTransactionParams struct {
@@ -481,6 +486,7 @@ func (q *Queries) UpdateTransaction(ctx context.Context, arg UpdateTransactionPa
 		&i.TransferGroupID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.BillID,
 	)
 	return i, err
 }

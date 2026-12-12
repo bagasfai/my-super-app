@@ -1,6 +1,6 @@
 -- name: CreateTransaction :one
-INSERT INTO finance.transactions (id, user_id, account_id, txn_date, amount, kind, category_id, merchant_id, note, transfer_group_id)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+INSERT INTO finance.transactions (id, user_id, account_id, txn_date, amount, kind, category_id, merchant_id, note, transfer_group_id, bill_id)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
 RETURNING *;
 
 -- name: AddTransactionTag :exec
@@ -85,7 +85,7 @@ WHERE user_id = $1 AND txn_date BETWEEN sqlc.arg(from_date) AND sqlc.arg(to_date
 SELECT t.id, t.amount, t.note, c.name AS category_name, c.color AS category_color
 FROM finance.transactions t
 LEFT JOIN finance.categories c ON c.id = t.category_id
-WHERE t.user_id = $1 AND t.txn_date = $2 AND t.kind = 'expense'
+WHERE t.user_id = $1 AND t.txn_date = $2 AND t.kind = 'expense' AND t.bill_id IS NULL
 ORDER BY t.created_at;
 
 -- name: EarliestTxnDate :one

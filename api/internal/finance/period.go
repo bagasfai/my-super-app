@@ -70,3 +70,57 @@ func PeriodAround(d time.Time, rule PaydayRule, isHoliday IsHoliday) Period {
 	}
 	return Period{Start: start, End: next.AddDate(0, 0, -1)}
 }
+
+// expectedPaydays lists the rule's paydays from two months before d to two months after, in order.
+func expectedPaydays(d time.Time, rule PaydayRule, isHoliday IsHoliday) []time.Time {
+	out := make([]time.Time, 0, 5)
+	for m := -2; m <= 2; m++ {
+		first := date(d.Year(), d.Month()+time.Month(m), 1)
+		out = append(out, PaydayIn(first.Year(), first.Month(), rule, isHoliday))
+	}
+	return out
+}
+
+// PeriodFor is PeriodAround with the real salary dates applied. actual maps an expected payday to
+// the day the salary really arrived; paydays missing from the map start on the expected day.
+// It also returns the expected payday the period belongs to, which is how period rows are keyed.
+func PeriodFor(d time.Time, rule PaydayRule, isHoliday IsHoliday, actual map[time.Time]time.Time) (Period, time.Time) {
+	expected := expectedPaydays(d, rule, isHoliday)
+	starts := make([]time.Time, len(expected))
+	for i, e := range expected {
+		starts[i] = e
+		if a, ok := actual[e]; ok {
+			starts[i] = a
+		}
+	}
+	for i := len(starts) - 2; i >= 0; i-- {
+		if !d.Before(starts[i]) && d.Before(starts[i+1]) {
+			return Period{Start: starts[i], End: starts[i+1].AddDate(0, 0, -1)}, expected[i]
+		}
+	}
+	p := PeriodAround(d, rule, isHoliday)
+	return p, p.Start
+}
+
+// NearestPayday returns the expected payday within maxDays of d, if there is one.
+// A salary that lands near a payday moves that period's start to the salary date.
+func NearestPayday(d time.Time, rule PaydayRule, isHoliday IsHoliday, maxDays int) (time.Time, bool) {
+	best, found := time.Time{}, false
+	for _, e := range expectedPaydays(d, rule, isHoliday) {
+		gap := daysBetween(e, d)
+		if gap < 0 {
+			gap = -gap
+		}
+		if gap <= maxDays && (!found || gap < abs(daysBetween(best, d))) {
+			best, found = e, true
+		}
+	}
+	return best, found
+}
+
+func abs(n int) int {
+	if n < 0 {
+		return -n
+	}
+	return n
+}

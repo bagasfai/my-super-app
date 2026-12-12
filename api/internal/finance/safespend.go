@@ -1,8 +1,8 @@
 package finance
 
 // SafeSpendInput holds everything the "Aman dipakai hari ini" number needs, as plain numbers.
-// Bills (T), routine reserves (R), savings allocations (A) and events (E) arrive with the
-// Anggaran module; until then they are zero and the formula reduces to S / H.
+// T comes from Tagihan, R from the Rutin budget lines. Savings allocations (A) and events (E)
+// arrive with the Tabungan module; until then they are zero.
 type SafeSpendInput struct {
 	StartOfDayBalance int64 // S
 	UnpaidBills       int64 // T

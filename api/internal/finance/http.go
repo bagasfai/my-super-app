@@ -46,6 +46,23 @@ func (s *Service) Routes(r chi.Router) {
 	r.Method(http.MethodPatch, "/transactions/{id}", h(s.handleUpdateTransaction))
 	r.Method(http.MethodDelete, "/transactions/{id}", h(s.handleDeleteTransaction))
 	r.Method(http.MethodPost, "/transfers", s.idempotent(s.handleCreateTransfer))
+
+	r.Method(http.MethodGet, "/budget", h(s.handleBudget))
+	r.Method(http.MethodPatch, "/periods/{id}", h(s.handlePatchPeriod))
+	r.Method(http.MethodGet, "/budget-plans", h(s.handleListPlans))
+	r.Method(http.MethodPost, "/budget-plans", h(s.handleCreatePlan))
+	r.Method(http.MethodPatch, "/budget-plans/{id}", h(s.handleUpdatePlan))
+	r.Method(http.MethodPost, "/budget-plans/{id}/lines", h(s.handleCreateLine))
+	r.Method(http.MethodPatch, "/budget-lines/{id}", h(s.handleUpdateLine))
+	r.Method(http.MethodDelete, "/budget-lines/{id}", h(s.handleDeleteLine))
+
+	r.Method(http.MethodGet, "/bills", h(s.handleBills))
+	r.Method(http.MethodPost, "/bills", h(s.handleCreateBill))
+	r.Method(http.MethodPatch, "/bills/{id}", h(s.handleUpdateBill))
+	r.Method(http.MethodPost, "/bills/{id}/pay", h(s.handlePayBill))
+	r.Method(http.MethodPost, "/bills/{id}/skip", h(s.handleSkipBill))
+	r.Method(http.MethodDelete, "/bills/{id}/payments/{due}", h(s.handleUndoPayment))
+	r.Method(http.MethodPost, "/installments", h(s.handleCreateInstallment))
 }
 
 func idParam(r *http.Request) (uuid.UUID, error) {
@@ -128,15 +145,23 @@ func (s *Service) handleSafeToSpend(w http.ResponseWriter, r *http.Request) erro
 	return nil
 }
 
+func aroundParam(r *http.Request) (*httpx.Date, error) {
+	v := r.URL.Query().Get("around")
+	if v == "" {
+		return nil, nil
+	}
+	d, ok := httpx.ParseDate(v)
+	if !ok {
+		return nil, httpx.BadRequest("around harus berformat YYYY-MM-DD")
+	}
+	hd := httpx.NewDate(d)
+	return &hd, nil
+}
+
 func (s *Service) handlePeriods(w http.ResponseWriter, r *http.Request) error {
-	var around *httpx.Date
-	if v := r.URL.Query().Get("around"); v != "" {
-		d, ok := httpx.ParseDate(v)
-		if !ok {
-			return httpx.BadRequest("around harus berformat YYYY-MM-DD")
-		}
-		hd := httpx.NewDate(d)
-		around = &hd
+	around, err := aroundParam(r)
+	if err != nil {
+		return err
 	}
 	v, err := s.PeriodAt(r.Context(), platform.MustPrincipal(r.Context()), around)
 	if err != nil {
@@ -454,5 +479,223 @@ func (s *Service) handlePatchSettings(w http.ResponseWriter, r *http.Request) er
 		return err
 	}
 	httpx.JSON(w, http.StatusOK, settingsJSON{st.PaydayDay, st.PaydayShift, st.HolidayCountry, st.CountCollectiveLeave})
+	return nil
+}
+
+func (s *Service) handleBudget(w http.ResponseWriter, r *http.Request) error {
+	around, err := aroundParam(r)
+	if err != nil {
+		return err
+	}
+	v, err := s.Budget(r.Context(), platform.MustPrincipal(r.Context()), around)
+	if err != nil {
+		return err
+	}
+	httpx.JSON(w, http.StatusOK, v)
+	return nil
+}
+
+func (s *Service) handlePatchPeriod(w http.ResponseWriter, r *http.Request) error {
+	id, err := idParam(r)
+	if err != nil {
+		return err
+	}
+	var in struct {
+		PlanID uuid.UUID `json:"plan_id"`
+	}
+	if err := httpx.Decode(r, &in); err != nil {
+		return err
+	}
+	if err := s.SetPeriodPlan(r.Context(), platform.MustPrincipal(r.Context()), id, in.PlanID); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+func (s *Service) handleListPlans(w http.ResponseWriter, r *http.Request) error {
+	plans, err := s.ListPlans(r.Context(), platform.MustPrincipal(r.Context()), boolQuery(r, "include_archived"))
+	if err != nil {
+		return err
+	}
+	httpx.JSON(w, http.StatusOK, map[string]any{"plans": plans})
+	return nil
+}
+
+func (s *Service) handleCreatePlan(w http.ResponseWriter, r *http.Request) error {
+	var in PlanInput
+	if err := httpx.Decode(r, &in); err != nil {
+		return err
+	}
+	pl, err := s.CreatePlan(r.Context(), platform.MustPrincipal(r.Context()), in)
+	if err != nil {
+		return err
+	}
+	httpx.JSON(w, http.StatusCreated, pl)
+	return nil
+}
+
+func (s *Service) handleUpdatePlan(w http.ResponseWriter, r *http.Request) error {
+	id, err := idParam(r)
+	if err != nil {
+		return err
+	}
+	var in UpdatePlanInput
+	if err := httpx.Decode(r, &in); err != nil {
+		return err
+	}
+	pl, err := s.UpdatePlan(r.Context(), platform.MustPrincipal(r.Context()), id, in)
+	if err != nil {
+		return err
+	}
+	httpx.JSON(w, http.StatusOK, pl)
+	return nil
+}
+
+func (s *Service) handleCreateLine(w http.ResponseWriter, r *http.Request) error {
+	planID, err := idParam(r)
+	if err != nil {
+		return err
+	}
+	var in LineInput
+	if err := httpx.Decode(r, &in); err != nil {
+		return err
+	}
+	l, err := s.CreateLine(r.Context(), platform.MustPrincipal(r.Context()), planID, in)
+	if err != nil {
+		return err
+	}
+	httpx.JSON(w, http.StatusCreated, l)
+	return nil
+}
+
+func (s *Service) handleUpdateLine(w http.ResponseWriter, r *http.Request) error {
+	id, err := idParam(r)
+	if err != nil {
+		return err
+	}
+	var in LineInput
+	if err := httpx.Decode(r, &in); err != nil {
+		return err
+	}
+	l, err := s.UpdateLine(r.Context(), platform.MustPrincipal(r.Context()), id, in)
+	if err != nil {
+		return err
+	}
+	httpx.JSON(w, http.StatusOK, l)
+	return nil
+}
+
+func (s *Service) handleDeleteLine(w http.ResponseWriter, r *http.Request) error {
+	id, err := idParam(r)
+	if err != nil {
+		return err
+	}
+	if err := s.DeleteLine(r.Context(), platform.MustPrincipal(r.Context()), id); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+func (s *Service) handleBills(w http.ResponseWriter, r *http.Request) error {
+	v, err := s.Bills(r.Context(), platform.MustPrincipal(r.Context()))
+	if err != nil {
+		return err
+	}
+	httpx.JSON(w, http.StatusOK, v)
+	return nil
+}
+
+func (s *Service) handleCreateBill(w http.ResponseWriter, r *http.Request) error {
+	var in BillInput
+	if err := httpx.Decode(r, &in); err != nil {
+		return err
+	}
+	b, err := s.CreateBill(r.Context(), platform.MustPrincipal(r.Context()), in)
+	if err != nil {
+		return err
+	}
+	httpx.JSON(w, http.StatusCreated, b)
+	return nil
+}
+
+func (s *Service) handleUpdateBill(w http.ResponseWriter, r *http.Request) error {
+	id, err := idParam(r)
+	if err != nil {
+		return err
+	}
+	var in UpdateBillInput
+	if err := httpx.Decode(r, &in); err != nil {
+		return err
+	}
+	b, err := s.UpdateBill(r.Context(), platform.MustPrincipal(r.Context()), id, in)
+	if err != nil {
+		return err
+	}
+	httpx.JSON(w, http.StatusOK, b)
+	return nil
+}
+
+func (s *Service) handlePayBill(w http.ResponseWriter, r *http.Request) error {
+	id, err := idParam(r)
+	if err != nil {
+		return err
+	}
+	var in PayInput
+	if err := httpx.Decode(r, &in); err != nil {
+		return err
+	}
+	if err := s.PayBill(r.Context(), platform.MustPrincipal(r.Context()), id, in); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+func (s *Service) handleSkipBill(w http.ResponseWriter, r *http.Request) error {
+	id, err := idParam(r)
+	if err != nil {
+		return err
+	}
+	var in struct {
+		DueDate httpx.Date `json:"due_date"`
+	}
+	if err := httpx.Decode(r, &in); err != nil {
+		return err
+	}
+	if err := s.SkipBill(r.Context(), platform.MustPrincipal(r.Context()), id, in.DueDate.Time); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+func (s *Service) handleUndoPayment(w http.ResponseWriter, r *http.Request) error {
+	id, err := idParam(r)
+	if err != nil {
+		return err
+	}
+	due, ok := httpx.ParseDate(chi.URLParam(r, "due"))
+	if !ok {
+		return httpx.Validation(map[string]string{"due": "format tanggal harus YYYY-MM-DD"})
+	}
+	if err := s.UndoPayment(r.Context(), platform.MustPrincipal(r.Context()), id, due); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+func (s *Service) handleCreateInstallment(w http.ResponseWriter, r *http.Request) error {
+	var in InstallmentInput
+	if err := httpx.Decode(r, &in); err != nil {
+		return err
+	}
+	v, err := s.CreateInstallment(r.Context(), platform.MustPrincipal(r.Context()), in)
+	if err != nil {
+		return err
+	}
+	httpx.JSON(w, http.StatusCreated, v)
 	return nil
 }

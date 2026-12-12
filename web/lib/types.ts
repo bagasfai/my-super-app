@@ -80,6 +80,7 @@ export interface SafeToSpend {
     note: string | null;
     category_name: string | null;
     category_color: string | null;
+    routine: boolean;
   }[];
 }
 
@@ -98,4 +99,111 @@ export interface User {
   display_name: string;
   timezone: string;
   prefs: { theme?: "light" | "dark" };
+}
+
+export interface BudgetLine {
+  id: string;
+  plan_id: string;
+  name: string;
+  amount: number;
+  reserve_remaining: boolean;
+  rollover: boolean;
+  sort_order: number;
+  category_ids: string[];
+  tag_ids: string[];
+}
+
+export interface BudgetPlan {
+  id: string;
+  name: string;
+  archived: boolean;
+  is_default: boolean;
+  total: number;
+  lines: BudgetLine[];
+}
+
+export interface BudgetLineView extends BudgetLine {
+  rollover_in: number;
+  spent: number;
+  left: number;
+}
+
+export interface Budget {
+  period: Period;
+  period_id: string;
+  today: string;
+  plan: { id: string; name: string } | null;
+  plans: BudgetPlan[];
+  lines: BudgetLineView[];
+  total: number;
+  spent: number;
+  unbudgeted: number;
+}
+
+export interface Tag {
+  id: string;
+  name: string;
+  color: string | null;
+}
+
+export type BillKind = "fixed" | "installment" | "card_statement";
+
+export interface Bill {
+  id: string;
+  name: string;
+  kind: BillKind;
+  amount: number | null;
+  frequency: "monthly" | "yearly";
+  due_day: number;
+  due_month: number | null;
+  pay_from_account_id: string | null;
+  category_id: string | null;
+  card_account_id: string | null;
+  installment_id: string | null;
+  starts_on: string;
+  ends_on: string | null;
+  archived: boolean;
+}
+
+export interface Occurrence {
+  bill_id: string;
+  name: string;
+  kind: BillKind;
+  due_date: string;
+  amount: number;
+  estimate: boolean;
+  status: "due" | "overdue" | "paid" | "skipped";
+  paid_on: string | null;
+  paid_amount: number;
+  transaction_id: string | null;
+  account_id: string | null;
+  card_account_id: string | null;
+  installment_no?: number;
+  installment_of?: number;
+  before_payday: boolean;
+}
+
+export interface Installment {
+  id: string;
+  bill_id: string | null;
+  account_id: string;
+  title: string;
+  principal: number;
+  installment_amount: number;
+  total_count: number;
+  paid_count: number;
+  principal_left: number;
+  next_due: string | null;
+  last_due: string;
+  closed: boolean;
+}
+
+export interface Bills {
+  today: string;
+  period: { start: string; end: string };
+  next_payday: string;
+  due_before_payday: number;
+  occurrences: Occurrence[];
+  bills: Bill[];
+  installments: Installment[];
 }

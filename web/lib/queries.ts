@@ -2,7 +2,7 @@
 
 import { QueryClient, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { api, ApiError } from "./api";
-import type { Account, Category, Home, NetWorth, Period, Txn } from "./types";
+import type { Account, Bills, Budget, Category, Home, NetWorth, Period, Tag, Txn } from "./types";
 
 export function makeQueryClient() {
   return new QueryClient({
@@ -21,6 +21,9 @@ export const keys = {
   categories: ["finance", "categories"] as const,
   period: (around: string) => ["finance", "period", around] as const,
   transactions: (period: string) => ["finance", "transactions", period] as const,
+  budget: (around: string) => ["finance", "budget", around] as const,
+  tags: ["core", "tags"] as const,
+  bills: ["finance", "bills"] as const,
 };
 
 export function useHome() {
@@ -67,8 +70,33 @@ export function useTransactions(period: string | undefined) {
   });
 }
 
+export function useBudget(around: string | null) {
+  return useQuery({
+    queryKey: keys.budget(around ?? ""),
+    queryFn: ({ signal }) => api<Budget>(`/finance/budget${around ? `?around=${around}` : ""}`, { signal }),
+  });
+}
+
+export function useBills() {
+  return useQuery({ queryKey: keys.bills, queryFn: ({ signal }) => api<Bills>("/finance/bills", { signal }) });
+}
+
+export function useTags() {
+  return useQuery({
+    queryKey: keys.tags,
+    queryFn: ({ signal }) => api<{ tags: Tag[] }>("/tags", { signal }),
+    staleTime: 5 * 60_000,
+  });
+}
+
+export function refreshAfterBudgetChange(qc: QueryClient) {
+  for (const key of [keys.home, ["finance", "budget"]]) {
+    qc.invalidateQueries({ queryKey: key });
+  }
+}
+
 export function refreshAfterMoneyChange(qc: QueryClient) {
-  for (const key of [keys.home, keys.accounts, ["finance", "transactions"]]) {
+  for (const key of [keys.home, keys.accounts, ["finance", "transactions"], ["finance", "budget"], keys.bills]) {
     qc.invalidateQueries({ queryKey: key });
   }
 }

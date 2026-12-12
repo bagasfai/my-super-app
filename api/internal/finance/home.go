@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/bagasfai/my-super-app/api/internal/finance/findb"
 	"github.com/bagasfai/my-super-app/api/internal/platform"
@@ -23,7 +24,7 @@ type PeriodView struct {
 
 // PeriodAt returns the payday period that contains `around`, with income/expense totals.
 func (s *Service) PeriodAt(ctx context.Context, p platform.Principal, around *httpx.Date) (PeriodView, error) {
-	rule, isHoliday, err := s.paydayRule(ctx, p)
+	cal, err := s.payCalendar(ctx, p)
 	if err != nil {
 		return PeriodView{}, err
 	}
@@ -35,8 +36,15 @@ func (s *Service) PeriodAt(ctx context.Context, p platform.Principal, around *ht
 	if on.After(today) {
 		on = today
 	}
-	per := PeriodAround(on, rule, isHoliday)
-	cur := PeriodAround(today, rule, isHoliday)
+	rp, err := s.resolvePeriod(ctx, s.q, p, cal, on)
+	if err != nil {
+		return PeriodView{}, err
+	}
+	cur, err := s.resolvePeriod(ctx, s.q, p, cal, today)
+	if err != nil {
+		return PeriodView{}, err
+	}
+	per := rp.Period
 	totals, err := s.q.PeriodTotals(ctx, findb.PeriodTotalsParams{UserID: p.UserID, FromDate: per.Start, ToDate: per.End})
 	if err != nil {
 		return PeriodView{}, err
@@ -66,6 +74,7 @@ type TodayExpense struct {
 	Note          *string   `json:"note"`
 	CategoryName  *string   `json:"category_name"`
 	CategoryColor *string   `json:"category_color"`
+	Routine       bool      `json:"routine"` // on a Rutin line, so it does not count against today
 }
 
 type SafeSpendView struct {
@@ -80,27 +89,48 @@ type SafeSpendView struct {
 }
 
 func (s *Service) SafeToSpend(ctx context.Context, p platform.Principal) (SafeSpendView, error) {
-	rule, isHoliday, err := s.paydayRule(ctx, p)
+	cal, err := s.payCalendar(ctx, p)
 	if err != nil {
 		return SafeSpendView{}, err
 	}
 	today := s.today(p)
-	per := PeriodAround(today, rule, isHoliday)
-	start, err := s.q.SpendableBalanceBefore(ctx, findb.SpendableBalanceBeforeParams{UserID: p.UserID, TxnDate: today})
+	var in SafeSpendInput
+	var items []TodayExpense
+	err = dbx.InTx(ctx, s.pool, func(tx pgx.Tx) error {
+		q := s.q.WithTx(tx)
+		rp, err := s.resolvePeriod(ctx, q, p, cal, today)
+		if err != nil {
+			return err
+		}
+		if err := s.ensureRow(ctx, q, p, &rp); err != nil {
+			return err
+		}
+		start, err := q.SpendableBalanceBefore(ctx, findb.SpendableBalanceBeforeParams{UserID: p.UserID, TxnDate: today})
+		if err != nil {
+			return err
+		}
+		reserve, spentToday, routineToday, err := s.routineReserve(ctx, q, p, cal, rp, today)
+		if err != nil {
+			return err
+		}
+		bills, err := s.billsReserve(ctx, q, p, rp, today)
+		if err != nil {
+			return err
+		}
+		rows, err := q.ExpensesOnDate(ctx, findb.ExpensesOnDateParams{UserID: p.UserID, TxnDate: today})
+		if err != nil {
+			return err
+		}
+		items = make([]TodayExpense, 0, len(rows))
+		for _, r := range rows {
+			items = append(items, TodayExpense{ID: r.ID, Amount: r.Amount, Note: r.Note, CategoryName: r.CategoryName, CategoryColor: r.CategoryColor, Routine: routineToday[r.ID]})
+		}
+		in = SafeSpendInput{StartOfDayBalance: start, UnpaidBills: bills, RoutineReserve: reserve, DaysLeft: daysBetween(today, rp.End) + 1, SpentToday: spentToday}
+		return nil
+	})
 	if err != nil {
 		return SafeSpendView{}, err
 	}
-	rows, err := s.q.ExpensesOnDate(ctx, findb.ExpensesOnDateParams{UserID: p.UserID, TxnDate: today})
-	if err != nil {
-		return SafeSpendView{}, err
-	}
-	items := make([]TodayExpense, 0, len(rows))
-	var spent int64
-	for _, r := range rows {
-		spent -= r.Amount
-		items = append(items, TodayExpense{ID: r.ID, Amount: r.Amount, Note: r.Note, CategoryName: r.CategoryName, CategoryColor: r.CategoryColor})
-	}
-	in := SafeSpendInput{StartOfDayBalance: start, DaysLeft: daysBetween(today, per.End) + 1, SpentToday: spent}
 	return SafeSpendView{
 		SafeSpendResult:   ComputeSafeSpend(in),
 		StartOfDayBalance: in.StartOfDayBalance, UnpaidBills: in.UnpaidBills, RoutineReserve: in.RoutineReserve,

@@ -256,6 +256,9 @@ func (s *Service) CreateTransaction(ctx context.Context, p platform.Principal, i
 				return err
 			}
 		}
+		if err := s.syncSalary(ctx, q, p, id, in.Kind, in.CategoryID, in.TxnDate.Time, false); err != nil {
+			return err
+		}
 		var err error
 		out, err = getTxn(ctx, q, p.UserID, id)
 		return err
@@ -324,6 +327,9 @@ func (s *Service) UpdateTransaction(ctx context.Context, p platform.Principal, i
 		if _, err := q.UpdateTransaction(ctx, next); err != nil {
 			return err
 		}
+		if err := s.syncSalary(ctx, q, p, id, cur.Kind, next.CategoryID, next.TxnDate, false); err != nil {
+			return err
+		}
 		if in.TagIDs != nil {
 			if err := q.ClearTransactionTags(ctx, id); err != nil {
 				return err
@@ -352,8 +358,16 @@ func (s *Service) DeleteTransaction(ctx context.Context, p platform.Principal, i
 		if err != nil {
 			return err
 		}
+		if cur.BillID != nil {
+			if err := q.DeletePaymentsForTxn(ctx, findb.DeletePaymentsForTxnParams{UserID: p.UserID, TxnID: id, GroupID: cur.TransferGroupID}); err != nil {
+				return err
+			}
+		}
 		if cur.Kind == "transfer" && cur.TransferGroupID != nil {
 			return q.DeleteTransactionGroup(ctx, findb.DeleteTransactionGroupParams{UserID: p.UserID, TransferGroupID: cur.TransferGroupID})
+		}
+		if err := s.syncSalary(ctx, q, p, id, cur.Kind, cur.CategoryID, cur.TxnDate, true); err != nil {
+			return err
 		}
 		return q.DeleteTransaction(ctx, findb.DeleteTransactionParams{ID: id, UserID: p.UserID})
 	})

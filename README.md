@@ -47,3 +47,18 @@ After editing SQL in `api/db/queries`, run `make sqlc`.
 - `make test` runs the Go tests and the web unit tests (Vitest, `web/lib/**/*.test.ts`).
 - `make e2e` runs the Playwright tests in `web/e2e/`. It needs `make db` and `make api` running; it starts the web dev server on :3100 if one isn't up. Each test signs up its own user.
 - First time only: `cd web && pnpm exec playwright install chromium`.
+
+## Anggaran (budget)
+
+- A plan (Normal, Survival) holds budget lines; each line collects categories and/or tags. Each period uses one plan; new periods take the default plan.
+- `finance.AssignLine` decides where an expense counts: event, then tag, then category, then its parent group, else "Di luar anggaran".
+- Periods start on the expected payday. A `salary` income within 7 days of it moves that period's start to the salary date (`finance.periods`, rows created lazily).
+- Rutin lines (`reserve_remaining`) set their remainder aside, so it is subtracted from "Aman dipakai hari ini" and their spending today does not count against the daily number.
+- Rollover is computed live from the transactions of earlier periods on the same plan (up to 6 back), so editing an old expense keeps it right.
+
+## Tagihan (bills)
+
+- A bill stores its rule (monthly on the 20th, or yearly on 20 March), never future rows. `finance.DueDates` computes the schedule; `bill_payments` records only what was paid or skipped.
+- Three kinds: `fixed` (kost, internet), `card_statement` (amount = card charges in the statement window, `finance.StatementFor`), and `installment` (created with its plan via `POST /installments`).
+- Paying writes the money movement and the payment in one transaction: a fixed bill is an expense, a card bill a transfer into the card, an instalment a transfer of the principal into the loan plus an interest expense (`finance.InstallmentSplit`, flat interest). Undoing a payment deletes those transactions; deleting the transaction from the ledger reopens the bill.
+- T in "Aman dipakai hari ini" = unpaid bills due before the next payday (overdue ones too) + bills paid today, because S is the balance at the start of the day. Bill expenses never count against the daily number or a budget line.

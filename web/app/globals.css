@@ -257,3 +257,103 @@ button:focus-visible, input:focus-visible, a:focus-visible, select:focus-visible
   flex: none; height: 38px; padding: 0 14px; border-radius: 19px; border: 0; background: var(--action);
   color: var(--action-ink); font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; text-decoration: none;
 }
+
+/* Anggaran: hero meter, line cards that fill like a gauge, and the dashed "today" mark */
+.budget-meter {
+  margin-top: 18px; display: grid; grid-template-columns: 58px 1fr 38px; align-items: center; row-gap: 8px; column-gap: 8px;
+}
+.budget-meter > span { font-size: 13px; font-weight: 600; color: var(--muted); }
+.budget-meter > span.tn { font-weight: 700; color: var(--ink); text-align: right; }
+.meter-track { height: 14px; border-radius: 5px; background: var(--field); overflow: hidden; }
+.meter-track .seg { border-radius: 5px; }
+
+.line-card {
+  position: relative; overflow: hidden; border: 0; border-radius: 16px; background: var(--field); color: var(--ink);
+  min-height: 56px; display: flex; align-items: center; gap: 10px; padding: 8px 14px; text-align: left; width: 100%;
+}
+.line-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 0; }
+.line-pace { position: absolute; top: 0; bottom: 0; width: 0; border-left: 2px dashed var(--ink); opacity: 0.45; }
+.line-name { font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.line-sub { font-size: 12px; color: var(--muted); }
+.line-left { font-size: 15px; font-weight: 800; }
+.line-flag { font-size: 12px; font-weight: 700; color: var(--out-ink); }
+
+.switch-row {
+  display: flex; align-items: center; gap: 12px; width: 100%; border: 0; background: none; padding: 10px 2px; text-align: left; color: var(--ink);
+}
+.switch-label { display: block; font-size: 15px; font-weight: 700; }
+.switch-hint { display: block; font-size: 13px; color: var(--muted); line-height: 1.4; margin-top: 2px; }
+.switch {
+  flex: none; width: 46px; height: 28px; border-radius: 14px; background: var(--field); position: relative;
+  transition: background 0.2s;
+}
+.switch > span {
+  position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 11px; background: var(--sheet);
+  box-shadow: 0 1px 3px var(--dock-shadow); transition: transform 0.2s;
+}
+.switch-row[aria-checked="true"] .switch { background: var(--action); }
+.switch-row[aria-checked="true"] .switch > span { transform: translateX(18px); }
+@media (prefers-reduced-motion: reduce) { .switch, .switch > span { transition: none; } }
+
+.plan-row { display: flex; align-items: center; gap: 8px; border-radius: 16px; background: var(--field); padding-right: 12px; }
+.plan-row[data-active="true"] { background: var(--ube); color: var(--on-pastel); }
+.plan-pick {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; border: 0; background: none; color: inherit;
+  padding: 12px 0 12px 14px; text-align: left;
+}
+.plan-pick:disabled { color: inherit; }
+.plan-dot { width: 20px; height: 20px; flex: none; border-radius: 10px; border: 2px solid currentColor; position: relative; }
+.plan-row[data-active="true"] .plan-dot::after {
+  content: ""; position: absolute; inset: 3px; border-radius: 6px; background: currentColor;
+}
+.plan-name { display: block; font-size: 15px; font-weight: 700; }
+.plan-sub { display: block; font-size: 13px; opacity: 0.75; }
+.plan-tag { flex: none; font-size: 13px; font-weight: 700; }
+:root[data-theme="dark"] .line-fill { opacity: 0.5; }
+
+/* Tagihan: a runway from today to payday with each bill pinned on it, date-stub rows, instalment pips */
+.runway { margin-top: 18px; }
+.runway-track {
+  position: relative; height: 14px; border-radius: 7px; margin: 0 7px;
+  background: repeating-linear-gradient(90deg, var(--hatch) 0 2px, transparent 2px 9px), var(--field);
+}
+.runway-track::after {
+  content: ""; position: absolute; right: -7px; top: -5px; width: 24px; height: 24px; border-radius: 12px; background: var(--action);
+}
+.runway-pin {
+  position: absolute; top: -4px; width: 22px; height: 22px; margin-left: -11px; border-radius: 11px;
+  background: var(--sheet); border: 3px solid var(--ink); z-index: 1; box-sizing: border-box;
+}
+.runway-pin[data-status="overdue"] { border-color: var(--out-ink); background: var(--rose); }
+.runway-pin[data-status="paid"], .runway-pin[data-status="skipped"] { background: var(--pandan); border-color: var(--in-ink); }
+.runway-ends { display: flex; justify-content: space-between; margin-top: 8px; font-size: 13px; font-weight: 600; color: var(--muted); }
+
+.bill-list { list-style: none; margin: 0; padding: 2px 14px 0; display: flex; flex-direction: column; gap: 6px; }
+.bill-row, .rule-row {
+  width: 100%; border: 0; border-radius: 16px; background: var(--field); color: var(--ink);
+  display: flex; align-items: center; gap: 12px; padding: 8px 14px 8px 8px; text-align: left; min-height: 60px;
+}
+.rule-row { padding-left: 14px; min-height: 56px; }
+.bill-date {
+  flex: none; width: 46px; height: 46px; border-radius: 12px; background: var(--sheet);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1;
+}
+.bill-date > span:first-child { font-size: 20px; font-weight: 800; }
+.bill-date > span:last-child { font-size: 11px; font-weight: 700; color: var(--muted); margin-top: 2px; }
+.bill-row[data-status="overdue"] .bill-date { background: var(--rose); color: var(--on-pastel); }
+.bill-row[data-status="overdue"] .bill-date > span:last-child { color: var(--on-pastel); }
+.line-sub[data-status="overdue"] { color: var(--out-ink); font-weight: 700; }
+.line-sub[data-status="paid"] { color: var(--in-ink); font-weight: 700; }
+.bill-row[data-status="paid"] .line-left, .bill-row[data-status="skipped"] .line-left { color: var(--muted); text-decoration: line-through; text-decoration-thickness: 2px; }
+.bill-row[data-status="paid"] .bill-date, .bill-row[data-status="skipped"] .bill-date { opacity: 0.6; }
+
+.loan-card { border-radius: 16px; background: var(--field); padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+.pips { display: flex; gap: 3px; }
+.pips > span { flex: 1; height: 10px; border-radius: 3px; background: var(--hatch); opacity: 0.6; }
+.pips > span[data-paid="true"] { background: var(--action); opacity: 1; }
+
+.kind-tabs { display: flex; gap: 4px; padding: 4px; border-radius: 16px; background: var(--field); }
+.kind-tabs > button {
+  flex: 1; height: 38px; border: 0; border-radius: 12px; background: none; color: var(--muted); font-size: 14px; font-weight: 700;
+}
+.kind-tabs > button[aria-checked="true"] { background: var(--sheet); color: var(--ink); box-shadow: 0 1px 4px var(--dock-shadow); }
