@@ -91,6 +91,42 @@ export interface Home {
   top_categories: Category[];
   last_account_id: string | null;
   has_accounts: boolean;
+  suggestions: Suggestion[];
+}
+
+export interface Template {
+  id: string;
+  name: string;
+  kind: "expense" | "income";
+  category_id: string;
+  account_id: string | null;
+  default_amount: number | null;
+  note: string | null;
+  window_start: number | null;
+  window_end: number | null;
+  weekdays: number;
+  active: boolean;
+  tag_ids: string[];
+}
+
+export interface Suggestion extends Template {
+  use_account_id: string | null;
+}
+
+export interface Rule {
+  id: string;
+  name: string;
+  priority: number;
+  match: { note_contains?: string; account_id?: string; kind?: "expense" | "income"; amount_min?: number; amount_max?: number };
+  fill: { category_id?: string; tag_ids?: string[] };
+  active: boolean;
+}
+
+export interface Prefill {
+  rule_id: string | null;
+  rule_name: string | null;
+  category_id: string | null;
+  tag_ids: string[];
 }
 
 export interface User {

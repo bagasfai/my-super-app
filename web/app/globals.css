@@ -236,7 +236,7 @@ button:focus-visible, input:focus-visible, a:focus-visible, select:focus-visible
   padding: 0 8px 0 10px; display: flex; align-items: center; gap: 4px; text-align: left;
 }
 .select-btn[aria-expanded="true"] { border-color: var(--ink); }
-.select-btn .lbl { display: block; font-size: 11px; font-weight: 600; color: var(--muted); }
+.select-btn .lbl { display: block; font-size: 11px; font-weight: 600; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .select-btn .val { display: block; font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .toast {
@@ -466,3 +466,89 @@ button:focus-visible, input:focus-visible, a:focus-visible, select:focus-visible
 @media (min-width: 1440px) {
   .desk { grid-template-columns: 440px minmax(0, 1fr); gap: 0 56px; }
 }
+
+/* ---------- Catat cepat ---------- */
+.toast-action { white-space: nowrap; max-width: none; pointer-events: auto; display: flex; align-items: center; gap: 14px; padding: 8px 8px 8px 18px; }
+.toast-action button {
+  height: 32px; padding: 0 14px; border-radius: 16px; border: 0; background: var(--bg); color: var(--ink);
+  font-size: 13px; font-weight: 800;
+}
+.quick { padding: 16px 0 0; }
+.quick-head { display: flex; align-items: baseline; justify-content: space-between; padding: 0 20px 8px; }
+.quick-head h2 { margin: 0; font-size: 15px; font-weight: 700; }
+.quick-row { display: flex; gap: 8px; overflow-x: auto; padding: 0 20px 4px; scroll-snap-type: x proximity; }
+/* A ticket: category pastel, the amount set large in the display face, why-it's-here underneath. */
+.qt {
+  flex: none; scroll-snap-align: start; width: 136px; min-height: 96px; padding: 11px 13px 12px; border: 0; border-radius: 20px 20px 20px 6px;
+  color: var(--on-pastel); text-align: left; text-decoration: none; display: flex; flex-direction: column; justify-content: space-between; gap: 4px;
+  transition: transform 0.12s ease;
+}
+.qt:active { transform: scale(0.96); }
+.qt:disabled { opacity: 0.55; }
+.qt:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.qt-name { font-size: 14px; font-weight: 700; line-height: 1.2; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.qt-amt { font-size: 24px; font-weight: 800; letter-spacing: -0.03em; line-height: 1; }
+.qt-ask { font-size: 14px; font-weight: 700; letter-spacing: 0; opacity: 0.75; }
+.qt-meta { font-size: 11.5px; font-weight: 600; opacity: 0.72; line-height: 1.3; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.qt-edit {
+  width: 72px; align-items: center; justify-content: center; gap: 6px; background: none; color: var(--muted);
+  border: 1.5px dashed var(--hatch); border-radius: 20px; font-size: 13px; font-weight: 700;
+}
+.qt-new { width: 240px; background: none; color: var(--ink); border: 1.5px dashed var(--hatch); border-radius: 20px; justify-content: center; }
+.qt-new .qt-meta { white-space: normal; opacity: 1; color: var(--muted); font-size: 12px; }
+@media (prefers-reduced-motion: reduce) { .qt { transition: none; } }
+@keyframes autofill { from { background: var(--fill-from); } to { background: var(--field); } }
+.select-btn[data-auto="true"] { animation: autofill 1.2s ease-out both; }
+.select-btn[data-auto="true"] .lbl { color: var(--link); }
+@media (prefers-reduced-motion: reduce) { .select-btn[data-auto="true"] { animation: none; } }
+
+.day-pick { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.day-pick button { height: 38px; border: 0; border-radius: 12px; background: var(--field); font-size: 13px; font-weight: 700; }
+.day-pick button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+@media (min-width: 1024px) {
+  .desk-aside .quick-head, .desk-aside .quick-row { padding-left: 0; padding-right: 0; }
+  .desk-aside .quick-row { flex-wrap: wrap; overflow: visible; }
+}
+.set-note { margin: 0 20px 10px; font-size: 13px; color: var(--muted); line-height: 1.45; max-width: 60ch; }
+@media (min-width: 1024px) {
+  .desk-aside .set-note, .desk-main .set-note, .desk-main .quick-head { margin-left: 0; margin-right: 0; padding-left: 0; padding-right: 0; }
+  .desk-main .empty { margin-left: 0; margin-right: 0; }
+}
+
+/* Atur: templates on a 24-hour day track, so the list shows when each one appears. */
+.day { padding: 4px 20px 0; }
+.day-axis {
+  display: flex; justify-content: space-between; font-size: 11px; font-weight: 600; color: var(--muted);
+  padding: 0 0 6px; margin-left: auto; font-variant-numeric: tabular-nums;
+}
+.day-list, .auto-list { list-style: none; margin: 0; padding: 0; }
+.day-row {
+  width: 100%; border: 0; background: none; text-align: left; padding: 10px 0 12px; border-top: 1px solid var(--hair);
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; row-gap: 7px; align-items: baseline;
+}
+.day-row[data-off="true"] { opacity: 0.5; }
+.day-name { font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.day-amt { font-family: var(--font-disp); font-size: 17px; font-weight: 800; letter-spacing: -0.02em; }
+.day-track {
+  grid-column: 1 / -1; position: relative; height: 12px; border-radius: 6px;
+  background: repeating-linear-gradient(90deg, var(--hair) 0 1px, transparent 1px calc(100% / 24)), var(--field);
+}
+.day-span { position: absolute; top: 0; bottom: 0; border-radius: 6px; }
+.day-now { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--ink); }
+.day-meta { grid-column: 1 / -1; font-size: 12.5px; color: var(--muted); }
+
+.auto-row {
+  width: 100%; border: 0; background: none; text-align: left; padding: 12px 0; border-top: 1px solid var(--hair);
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px;
+}
+.auto-row[data-off="true"] { opacity: 0.5; }
+.auto-word { font-family: var(--font-disp); font-size: 18px; font-weight: 800; letter-spacing: -0.01em; }
+.auto-to { font-size: 14px; color: var(--muted); }
+.auto-cat { padding: 3px 10px; border-radius: 10px; color: var(--on-pastel); font-size: 13px; font-weight: 700; }
+.auto-meta { flex-basis: 100%; font-size: 12.5px; color: var(--muted); }
+.auto-meta:empty { display: none; }
+.auto-list { padding: 0 20px; }
+@media (min-width: 1024px) {
+  .desk-aside .day, .desk-main .auto-list { padding-left: 0; padding-right: 0; }
+}
+.day-ask { font-family: var(--font-text); font-size: 13px; font-weight: 600; letter-spacing: 0; color: var(--muted); }

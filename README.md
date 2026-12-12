@@ -76,3 +76,11 @@ After editing SQL in `api/db/queries`, run `make sqlc`.
 - Tablet (768px+): a wider column, sheets open as centred dialogs.
 - Desktop (1024px+): the dock becomes a sidebar and each screen splits in two. The summary (`.desk-aside`, the number you came for) stays pinned on the left while the list (`.desk-main`) scrolls on the right. On smaller screens those wrappers are `display: contents`, so the markup stays one column.
 - E2E runs every spec twice: Pixel 7 and a 1440×900 desktop.
+
+## Catat cepat + aturan
+
+- A template ("Makan siang") has a category, an optional amount and account, and an optional time window (minutes after midnight, wraps past midnight) and days mask (bit 0 = Senin).
+- `/home` returns `suggestions`: active templates whose window covers now, on today's day, not used today yet. The account is the template's own, else the one last used with it, else the latest expense account.
+- On Transaksi a tile with an amount and account saves in one tap (with Batal in the toast); one without opens the form filled in. Transactions keep `template_id`; deleting a template keeps them.
+- Rules (`match`/`fill` jsonb, decoded into `RuleMatch`/`RuleFill`) only fill the form. `POST /finance/transactions/prefill` returns the first active match by priority; the form fills the category unless you picked one yourself, and says which rule did it.
+- Manage both at `/atur`.

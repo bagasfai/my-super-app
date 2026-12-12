@@ -2,7 +2,7 @@
 
 import { QueryClient, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { api, ApiError } from "./api";
-import type { Account, Bills, Report, Budget, Category, Home, NetWorth, Period, Tag, Txn } from "./types";
+import type { Account, Bills, Report, Rule, Template, Budget, Category, Home, NetWorth, Period, Tag, Txn } from "./types";
 
 export function makeQueryClient() {
   return new QueryClient({
@@ -24,6 +24,8 @@ export const keys = {
   budget: (around: string) => ["finance", "budget", around] as const,
   tags: ["core", "tags"] as const,
   bills: ["finance", "bills"] as const,
+  templates: ["finance", "templates"] as const,
+  rules: ["finance", "rules"] as const,
   reports: (around: string, exclude: string) => ["finance", "reports", around, exclude] as const,
 };
 
@@ -92,6 +94,14 @@ export function useReport(around: string | null, excludeTags: string[]) {
     queryFn: ({ signal }) => api<Report>(`/finance/reports${qs.size ? `?${qs}` : ""}`, { signal }),
     placeholderData: (prev) => prev,
   });
+}
+
+export function useTemplates() {
+  return useQuery({ queryKey: keys.templates, queryFn: ({ signal }) => api<Template[]>("/finance/templates", { signal }) });
+}
+
+export function useRules() {
+  return useQuery({ queryKey: keys.rules, queryFn: ({ signal }) => api<Rule[]>("/finance/rules", { signal }) });
 }
 
 export function useTags() {

@@ -1,8 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { api, ApiError, newKey } from "@/lib/api";
-import type { Account, Category, Txn } from "@/lib/types";
+import type { Account, Category, Prefill, Template, Txn } from "@/lib/types";
 import { dayShort, num, shortDate } from "@/lib/format";
 import { Sheet } from "./Sheet";
 import { AmountDisplay, Keypad } from "./Keypad";
@@ -15,25 +15,31 @@ import { accountSub, leafCategories } from "@/lib/categories";
 type Kind = "expense" | "income";
 type Picker = null | "date" | "cat" | "acc";
 
-export function EntrySheet({ today, accounts, categories, favorites, defaultAccountId, editing, onClose, onSaved }: {
+export function EntrySheet({ today, accounts, categories, favorites, defaultAccountId, editing, template, onClose, onSaved }: {
   today: string;
   accounts: Account[];
   categories: Category[];
   favorites: Category[];
   defaultAccountId: string | null;
   editing?: Txn;
+  template?: Template & { use_account_id?: string | null };
   onClose: () => void;
   onSaved: (msg: string) => void;
 }) {
   const active = accounts.filter((a) => !a.archived);
-  const [kind, setKind] = useState<Kind>(editing?.kind === "income" ? "income" : "expense");
-  const [digits, setDigits] = useState(editing ? String(Math.abs(editing.amount)) : "");
-  const [date, setDate] = useState(editing?.txn_date ?? today);
-  const [catId, setCatId] = useState<string | null>(editing?.category_id ?? favorites[0]?.id ?? null);
-  const [accId, setAccId] = useState<string | null>(
-    editing?.account_id ?? (defaultAccountId && active.some((a) => a.id === defaultAccountId) ? defaultAccountId : active[0]?.id ?? null),
+  const startAcc = template?.use_account_id ?? defaultAccountId;
+  const [kind, setKind] = useState<Kind>(editing?.kind === "income" || template?.kind === "income" ? "income" : "expense");
+  const [digits, setDigits] = useState(
+    editing ? String(Math.abs(editing.amount)) : template?.default_amount ? String(template.default_amount) : "",
   );
-  const [note, setNote] = useState(editing?.note ?? "");
+  const [date, setDate] = useState(editing?.txn_date ?? today);
+  const [catId, setCatId] = useState<string | null>(editing?.category_id ?? template?.category_id ?? favorites[0]?.id ?? null);
+  const [accId, setAccId] = useState<string | null>(
+    editing?.account_id ?? (startAcc && active.some((a) => a.id === startAcc) ? startAcc : active[0]?.id ?? null),
+  );
+  const [note, setNote] = useState(editing?.note ?? template?.note ?? template?.name ?? "");
+  const [ruleName, setRuleName] = useState<string | null>(null);
+  const catTouched = useRef(!!editing || !!template);
   const [picker, setPicker] = useState<Picker>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -45,6 +51,36 @@ export function EntrySheet({ today, accounts, categories, favorites, defaultAcco
   const acc = active.find((a) => a.id === accId) ?? null;
   const amount = parseInt(digits || "0", 10);
   const favs = kind === "expense" ? favorites : cats.slice(0, 3);
+
+  useEffect(() => {
+    if (catTouched.current || note.trim().length < 3) return;
+    const ctl = new AbortController();
+    const id = setTimeout(async () => {
+      try {
+        const r = await api<Prefill>("/finance/transactions/prefill", {
+          method: "POST", signal: ctl.signal,
+          body: { note, kind, account_id: accId, amount: parseInt(digits || "0", 10) },
+        });
+        if (catTouched.current) return;
+        const fits = r.category_id && leafCategories(categories, kind).some((c) => c.id === r.category_id);
+        if (fits) {
+          setCatId(r.category_id);
+          setRuleName(r.rule_name);
+        } else {
+          setRuleName(null);
+        }
+      } catch {
+        /* a failed prefill just leaves the form as typed */
+      }
+    }, 350);
+    return () => { clearTimeout(id); ctl.abort(); };
+  }, [note, kind, accId, digits, categories]);
+
+  const pickCat = (id: string) => {
+    catTouched.current = true;
+    setRuleName(null);
+    setCatId(id);
+  };
 
   const switchKind = (k: Kind) => {
     setKind(k);
@@ -71,7 +107,10 @@ export function EntrySheet({ today, accounts, categories, favorites, defaultAcco
         await api("/finance/transactions", {
           method: "POST",
           idempotencyKey: idemKey,
-          body: { account_id: acc.id, txn_date: date, amount: signedAmount, kind, category_id: cat.id, note },
+          body: {
+            account_id: acc.id, txn_date: date, amount: signedAmount, kind, category_id: cat.id, note,
+            ...(template ? { template_id: template.id, tag_ids: template.tag_ids } : {}),
+          },
         });
         onSaved(kind === "expense" ? `Pengeluaran Rp${num(amount)} dicatat` : `Pemasukan Rp${num(amount)} dicatat`);
       }
@@ -95,7 +134,7 @@ export function EntrySheet({ today, accounts, categories, favorites, defaultAcco
 
   const selects = [
     { key: "date" as const, label: "Tanggal", value: dayShort(date, today), warn: date !== today },
-    { key: "cat" as const, label: "Kategori", value: cat?.name ?? "Pilih" },
+    { key: "cat" as const, label: ruleName ? `Kategori (aturan ${ruleName})` : "Kategori", value: cat?.name ?? "Pilih", auto: ruleName && cat ? swatch(cat.color) : undefined },
     { key: "acc" as const, label: "Akun", value: acc?.name ?? "Pilih" },
   ];
 
@@ -116,7 +155,7 @@ export function EntrySheet({ today, accounts, categories, favorites, defaultAcco
 
       <div className="scroll" style={{ display: "flex", gap: 6, overflowX: "auto" }}>
         {favs.map((c) => (
-          <button key={c.id} className="chip" aria-pressed={c.id === catId} onClick={() => setCatId(c.id)}
+          <button key={c.id} className="chip" aria-pressed={c.id === catId} onClick={() => pickCat(c.id)}
             style={{ background: c.id === catId ? swatch(c.color) : "var(--field)" }}>
             {c.name}
           </button>
@@ -125,7 +164,9 @@ export function EntrySheet({ today, accounts, categories, favorites, defaultAcco
 
       <div style={{ display: "grid", gridTemplateColumns: "0.85fr 1.3fr 0.85fr", gap: 6 }}>
         {selects.map((s) => (
-          <button key={s.key} className="select-btn" aria-expanded={picker === s.key} onClick={() => setPicker(picker === s.key ? null : s.key)}>
+          <button key={s.key + ("auto" in s && s.auto ? s.label : "")} className="select-btn" aria-expanded={picker === s.key}
+            data-auto={"auto" in s && !!s.auto} style={"auto" in s && s.auto ? ({ "--fill-from": s.auto } as React.CSSProperties) : undefined}
+            onClick={() => setPicker(picker === s.key ? null : s.key)}>
             <span style={{ flex: 1, minWidth: 0 }}>
               <span className="lbl">{s.label}</span>
               <span className="val" style={{ color: s.warn ? "var(--out-ink)" : undefined }}>{s.value}</span>
@@ -136,6 +177,7 @@ export function EntrySheet({ today, accounts, categories, favorites, defaultAcco
       </div>
 
       <input className="field" aria-label="Catatan" placeholder="Catatan (opsional)" value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} />
+      <span className="sr-only" role="status">{ruleName && cat ? `Kategori ${cat.name} diisi dari aturan ${ruleName}` : ""}</span>
 
       {error && <div className="field-error" role="alert">{error}</div>}
 
@@ -154,7 +196,7 @@ export function EntrySheet({ today, accounts, categories, favorites, defaultAcco
                 const on = o.id === (picker === "cat" ? catId : accId);
                 const dot = on ? "var(--ink)" : picker === "cat" ? swatch((o as Category).color) : "transparent";
                 return (
-                  <button key={o.id} onClick={() => { if (picker === "cat") setCatId(o.id); else setAccId(o.id); setPicker(null); }}
+                  <button key={o.id} onClick={() => { if (picker === "cat") pickCat(o.id); else setAccId(o.id); setPicker(null); }}
                     style={{ flex: "none", minHeight: 48, border: 0, borderTop: i ? "1px solid var(--hair)" : 0, background: "transparent", display: "flex", alignItems: "center", gap: 10, padding: "0 4px", textAlign: "left" }}>
                     <span style={{ width: 10, height: 10, borderRadius: 5, background: dot, flex: "none" }} />
                     <span style={{ flex: 1, fontSize: 15, fontWeight: on ? 800 : 500 }}>{o.name}</span>

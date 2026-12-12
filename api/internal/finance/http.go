@@ -64,6 +64,16 @@ func (s *Service) Routes(r chi.Router) {
 	r.Method(http.MethodDelete, "/bills/{id}/payments/{due}", h(s.handleUndoPayment))
 	r.Method(http.MethodPost, "/installments", h(s.handleCreateInstallment))
 	r.Method(http.MethodGet, "/reports", h(s.handleReports))
+
+	r.Method(http.MethodGet, "/templates", h(s.handleListTemplates))
+	r.Method(http.MethodPost, "/templates", h(s.handleCreateTemplate))
+	r.Method(http.MethodPatch, "/templates/{id}", h(s.handleUpdateTemplate))
+	r.Method(http.MethodDelete, "/templates/{id}", h(s.handleDeleteTemplate))
+	r.Method(http.MethodGet, "/rules", h(s.handleListRules))
+	r.Method(http.MethodPost, "/rules", h(s.handleCreateRule))
+	r.Method(http.MethodPatch, "/rules/{id}", h(s.handleUpdateRule))
+	r.Method(http.MethodDelete, "/rules/{id}", h(s.handleDeleteRule))
+	r.Method(http.MethodPost, "/transactions/prefill", h(s.handlePrefill))
 }
 
 func idParam(r *http.Request) (uuid.UUID, error) {

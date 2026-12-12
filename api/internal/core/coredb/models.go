@@ -178,6 +178,17 @@ type FinancePeriod struct {
 	PlanID        *uuid.UUID
 }
 
+type FinanceRule struct {
+	ID        uuid.UUID
+	UserID    uuid.UUID
+	Name      string
+	Priority  int32
+	Match     []byte
+	Fill      []byte
+	Active    bool
+	CreatedAt time.Time
+}
+
 type FinanceSetting struct {
 	UserID               uuid.UUID
 	PaydayDay            int16
@@ -185,6 +196,28 @@ type FinanceSetting struct {
 	HolidayCountry       string
 	CountCollectiveLeave bool
 	DefaultPlanID        *uuid.UUID
+}
+
+type FinanceTemplate struct {
+	ID            uuid.UUID
+	UserID        uuid.UUID
+	Name          string
+	Kind          string
+	CategoryID    uuid.UUID
+	AccountID     *uuid.UUID
+	DefaultAmount *int64
+	Note          *string
+	WindowStart   *int16
+	WindowEnd     *int16
+	Weekdays      int16
+	Active        bool
+	SortOrder     int32
+	CreatedAt     time.Time
+}
+
+type FinanceTemplateTag struct {
+	TemplateID uuid.UUID
+	TagID      uuid.UUID
 }
 
 type FinanceTransaction struct {
@@ -201,6 +234,7 @@ type FinanceTransaction struct {
 	CreatedAt       time.Time
 	UpdatedAt       time.Time
 	BillID          *uuid.UUID
+	TemplateID      *uuid.UUID
 }
 
 type FinanceTransactionTag struct {

@@ -142,6 +142,7 @@ type CreateTxnInput struct {
 	CategoryID *uuid.UUID  `json:"category_id"`
 	Note       *string     `json:"note"`
 	TagIDs     []uuid.UUID `json:"tag_ids"`
+	TemplateID *uuid.UUID  `json:"template_id"` // set when the entry came from a suggestion
 }
 
 // checkRefs validates that every referenced row belongs to the user. IDs from the body are never trusted.
@@ -241,13 +242,20 @@ func (s *Service) CreateTransaction(ctx context.Context, p platform.Principal, i
 		if err := s.checkRefs(ctx, q, p, f, in.AccountID, in.CategoryID, in.Kind, in.TagIDs); err != nil {
 			return err
 		}
+		if in.TemplateID != nil {
+			if _, err := q.GetTemplate(ctx, findb.GetTemplateParams{ID: *in.TemplateID, UserID: p.UserID}); dbx.IsNotFound(err) {
+				f.Add("template_id", "template tidak ditemukan")
+			} else if err != nil {
+				return err
+			}
+		}
 		if err := f.Err(); err != nil {
 			return err
 		}
 		id, _ := uuid.NewV7()
 		if _, err := q.CreateTransaction(ctx, findb.CreateTransactionParams{
 			ID: id, UserID: p.UserID, AccountID: in.AccountID, TxnDate: in.TxnDate.Time, Amount: in.Amount,
-			Kind: in.Kind, CategoryID: in.CategoryID, Note: cleanNote(in.Note),
+			Kind: in.Kind, CategoryID: in.CategoryID, Note: cleanNote(in.Note), TemplateID: in.TemplateID,
 		}); err != nil {
 			return err
 		}

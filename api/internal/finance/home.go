@@ -145,6 +145,7 @@ type Home struct {
 	TopCategories []Category    `json:"top_categories"`
 	LastAccountID *uuid.UUID    `json:"last_account_id"`
 	HasAccounts   bool          `json:"has_accounts"`
+	Suggestions   []Suggestion  `json:"suggestions"`
 }
 
 // Home bundles what the Transaksi screen needs so a phone on a weak signal makes one request.
@@ -174,5 +175,8 @@ func (s *Service) Home(ctx context.Context, p platform.Principal) (Home, error) 
 		return Home{}, err
 	}
 	h.HasAccounts = len(accs) > 0
+	if h.Suggestions, err = s.Suggestions(ctx, p, h.LastAccountID); err != nil {
+		return Home{}, err
+	}
 	return h, nil
 }
