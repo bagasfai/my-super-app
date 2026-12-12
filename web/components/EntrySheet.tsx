@@ -11,6 +11,7 @@ import { Calendar } from "./Calendar";
 import { ChevronDown } from "./Icons";
 import { swatch } from "./CategoryBadge";
 import { accountSub, leafCategories } from "@/lib/categories";
+import { MAX_PARTS, partWidths, splitProblem, withRemainder, type Part } from "@/lib/splits";
 import { SPLIT_CHOICES, SPLIT_MAX, SPLIT_MIN, rupiahInput, splitSummary } from "@/lib/instalments";
 
 
@@ -56,6 +57,10 @@ export function EntrySheet({ today, accounts, categories, favorites, defaultAcco
     return editing?.installment_count && m === Math.trunc(Math.abs(editing.amount) / editing.installment_count) ? 0 : m;
   });
   const [fee, setFee] = useState(editing?.installment_fee ?? 0);
+  const [parts, setParts] = useState<Part[] | null>(
+    editing?.splits?.length ? editing.splits.map((x) => ({ catId: x.category_id, amount: Math.abs(x.amount) })) : null,
+  );
+  const [partPick, setPartPick] = useState<number | null>(null);
   const [picker, setPicker] = useState<Picker>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -67,7 +72,8 @@ export function EntrySheet({ today, accounts, categories, favorites, defaultAcco
   const acc = active.find((a) => a.id === accId) ?? null;
   const amount = parseInt(digits || "0", 10);
   const favs = kind === "expense" ? favorites : cats.slice(0, 3);
-  const canSplit = kind === "expense" && acc?.kind === "credit_card";
+  const canSplit = kind === "expense" && acc?.kind === "credit_card" && !parts;
+  const fullParts = parts ? withRemainder(amount, parts) : null;
   const splitCount = canSplit ? split : 0;
   const summary = splitCount ? splitSummary(amount, splitCount, date, monthly, fee) : null;
   const splitBody = { installment_count: splitCount, installment_monthly: splitCount ? monthly : 0, installment_fee: splitCount ? fee : 0 };
@@ -102,14 +108,38 @@ export function EntrySheet({ today, accounts, categories, favorites, defaultAcco
     setCatId(id);
   };
 
+  const startParts = () => {
+    setParts([{ catId: catId, amount: 0 }, { catId: null, amount: 0 }]);
+    setSplit(0);
+    setPicker(null);
+  };
+  const setPart = (i: number, p: Partial<Part>) => setParts((ps) => ps && ps.map((x, j) => (j === i ? { ...x, ...p } : x)));
+  const addPart = () => setParts((ps) => {
+    if (!ps || ps.length >= MAX_PARTS) return ps;
+    const full = withRemainder(amount, ps);
+    return [...full.slice(0, -1), { ...full[full.length - 1], amount: Math.max(0, full[full.length - 1].amount) }, { catId: null, amount: 0 }];
+  });
+  const removePart = (i: number) => setParts((ps) => (ps && ps.length > 2 ? ps.filter((_, j) => j !== i) : ps));
+  const openCatPicker = (part: number | null) => {
+    setPartPick(part);
+    setPicker(picker === "cat" && partPick === part ? null : "cat");
+  };
+
   const switchKind = (k: Kind) => {
+    setParts(null);
     setKind(k);
     const list = leafCategories(categories, k);
     setCatId((k === "expense" ? favorites[0]?.id : list[0]?.id) ?? null);
   };
 
   const save = async () => {
-    if (!(amount > 0) || !acc || !cat) {
+    const partsProblem = parts ? splitProblem(amount, parts) : null;
+    if (partsProblem) {
+      setError(partsProblem);
+      return;
+    }
+    const first = parts ? cats.find((c) => c.id === parts[0].catId) ?? null : cat;
+    if (!(amount > 0) || !acc || !first) {
       setError(!acc ? "Pilih akun dulu." : !cat ? "Pilih kategori dulu." : "Isi nominalnya dulu.");
       return;
     }
@@ -124,12 +154,14 @@ export function EntrySheet({ today, accounts, categories, favorites, defaultAcco
     setSaving(true);
     setError(null);
     const signedAmount = kind === "expense" ? -amount : amount;
+    const sign = kind === "expense" ? -1 : 1;
+    const splits = fullParts ? fullParts.map((p) => ({ category_id: p.catId, amount: sign * p.amount })) : [];
     try {
       if (editing) {
         await api(`/finance/transactions/${editing.id}`, {
           method: "PATCH",
           body: {
-            account_id: acc.id, txn_date: date, amount: signedAmount, category_id: cat.id, note,
+            account_id: acc.id, txn_date: date, amount: signedAmount, category_id: first.id, note, splits,
             event_id: kind === "expense" ? eventId : null, ...splitBody,
           },
         });
@@ -139,7 +171,7 @@ export function EntrySheet({ today, accounts, categories, favorites, defaultAcco
           method: "POST",
           idempotencyKey: idemKey,
           body: {
-            account_id: acc.id, txn_date: date, amount: signedAmount, kind, category_id: cat.id, note,
+            account_id: acc.id, txn_date: date, amount: signedAmount, kind, category_id: first.id, note, splits,
             event_id: kind === "expense" ? eventId : null, ...splitBody,
             ...(template ? { template_id: template.id, tag_ids: template.tag_ids } : {}),
           },
@@ -167,7 +199,9 @@ export function EntrySheet({ today, accounts, categories, favorites, defaultAcco
 
   const selects = [
     { key: "date" as const, label: "Tanggal", value: dayShort(date, today), warn: date !== today },
-    { key: "cat" as const, label: ruleName ? `Kategori (aturan ${ruleName})` : "Kategori", value: cat?.name ?? "Pilih", auto: ruleName && cat ? swatch(cat.color) : undefined },
+    parts
+      ? { key: "cat" as const, label: "Kategori", value: `${parts.length} kategori` }
+      : { key: "cat" as const, label: ruleName ? `Kategori (aturan ${ruleName})` : "Kategori", value: cat?.name ?? "Pilih", auto: ruleName && cat ? swatch(cat.color) : undefined },
     { key: "acc" as const, label: "Akun", value: acc?.name ?? "Pilih" },
   ];
 
@@ -186,20 +220,21 @@ export function EntrySheet({ today, accounts, categories, favorites, defaultAcco
 
       <AmountDisplay digits={digits} />
 
-      <div className="scroll" style={{ display: "flex", gap: 6, overflowX: "auto" }}>
+      {!parts && <div className="scroll" style={{ display: "flex", gap: 6, overflowX: "auto" }}>
         {favs.map((c) => (
           <button key={c.id} className="chip" aria-pressed={c.id === catId} onClick={() => pickCat(c.id)}
             style={{ background: c.id === catId ? swatch(c.color) : "var(--field)" }}>
             {c.name}
           </button>
         ))}
-      </div>
+        <button className="chip chip-dashed" onClick={startParts} disabled={amount <= 0} title={amount <= 0 ? "Isi nominalnya dulu" : undefined}>Pecah</button>
+      </div>}
 
       <div style={{ display: "grid", gridTemplateColumns: "0.85fr 1.3fr 0.85fr", gap: 6 }}>
         {selects.map((s) => (
           <button key={s.key + ("auto" in s && s.auto ? s.label : "")} className="select-btn" aria-expanded={picker === s.key}
             data-auto={"auto" in s && !!s.auto} style={"auto" in s && s.auto ? ({ "--fill-from": s.auto } as React.CSSProperties) : undefined}
-            onClick={() => setPicker(picker === s.key ? null : s.key)}>
+            onClick={() => (s.key === "cat" ? openCatPicker(parts ? 0 : null) : setPicker(picker === s.key ? null : s.key))}>
             <span style={{ flex: 1, minWidth: 0 }}>
               <span className="lbl">{s.label}</span>
               <span className="val" style={{ color: s.warn ? "var(--out-ink)" : undefined }}>{s.value}</span>
@@ -210,6 +245,45 @@ export function EntrySheet({ today, accounts, categories, favorites, defaultAcco
       </div>
 
       <input className="field" aria-label="Catatan" placeholder="Catatan (opsional)" value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} />
+      {fullParts && (
+        <div className="parts" role="group" aria-label="Pecah per kategori">
+          <div className="parts-bar" aria-hidden="true">
+            {partWidths(amount, fullParts).map((w, i) => {
+              const c = cats.find((x) => x.id === fullParts[i].catId);
+              return <span key={i} style={{ width: `${w}%`, background: c ? swatch(c.color) : "var(--hair)" }} />;
+            })}
+          </div>
+          {fullParts.map((p, i) => {
+            const c = cats.find((x) => x.id === p.catId);
+            const last = i === fullParts.length - 1;
+            return (
+              <div key={i} className="part-row">
+                <button type="button" className="part-cat" aria-expanded={picker === "cat" && partPick === i} onClick={() => openCatPicker(i)}>
+                  <span className="part-dot" style={{ background: c ? swatch(c.color) : "transparent" }} />
+                  <span className="part-name" data-empty={!c || undefined}>{c?.name ?? "Pilih kategori"}</span>
+                  <ChevronDown />
+                </button>
+                {last ? (
+                  <span className="part-rest tn" data-over={p.amount < 0 || undefined} aria-label={`Sisa untuk bagian ${i + 1}`}>
+                    {p.amount < 0 ? `lebih ${num(-p.amount)}` : num(p.amount)}
+                  </span>
+                ) : (
+                  <input className="field tn part-amt" inputMode="numeric" placeholder="0" aria-label={`Nominal bagian ${i + 1}`}
+                    value={p.amount ? num(p.amount) : ""} onChange={(e) => setPart(i, { amount: rupiahInput(e.target.value) })} />
+                )}
+                {fullParts.length > 2 && (
+                  <button type="button" className="part-x" aria-label={`Hapus bagian ${i + 1}`} onClick={() => removePart(i)}>×</button>
+                )}
+              </div>
+            );
+          })}
+          <div className="parts-foot">
+            {fullParts.length < MAX_PARTS && <button type="button" className="link-btn" onClick={addPart}>Tambah bagian</button>}
+            <span className="parts-hint">Terakhir dapat sisanya</span>
+            <button type="button" className="link-btn" onClick={() => { setParts(null); setPicker(null); }}>Batal pecah</button>
+          </div>
+        </div>
+      )}
       {kind === "expense" && evPick.open.length > 0 && (
         <div className="ev-pick scroll" role="group" aria-label="Masuk acara">
           <span>Acara</span>
@@ -281,7 +355,7 @@ export function EntrySheet({ today, accounts, categories, favorites, defaultAcco
         <div style={{ minHeight: 262, display: "flex", flexDirection: "column", gap: 6 }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
             <span style={{ fontSize: 14, fontWeight: 700 }}>
-              {picker === "date" ? "Pilih tanggal" : picker === "cat" ? "Pilih kategori" : "Pilih akun"}
+              {picker === "date" ? "Pilih tanggal" : picker === "cat" ? (parts && partPick !== null ? `Kategori bagian ${partPick + 1}` : "Pilih kategori") : "Pilih akun"}
             </span>
             <button className="link-btn" onClick={() => setPicker(null)}>Kembali ke angka</button>
           </div>
@@ -289,10 +363,15 @@ export function EntrySheet({ today, accounts, categories, favorites, defaultAcco
           {picker !== "date" && (
             <div className="scroll" style={{ maxHeight: 280, overflowY: "auto", display: "flex", flexDirection: "column" }}>
               {(picker === "cat" ? cats : active).map((o, i) => {
-                const on = o.id === (picker === "cat" ? catId : accId);
+                const on = o.id === (picker === "cat" ? (parts && partPick !== null ? parts[partPick]?.catId : catId) : accId);
                 const dot = on ? "var(--ink)" : picker === "cat" ? swatch((o as Category).color) : "transparent";
                 return (
-                  <button key={o.id} onClick={() => { if (picker === "cat") pickCat(o.id); else setAccId(o.id); setPicker(null); }}
+                  <button key={o.id} onClick={() => {
+                    if (picker === "cat" && parts && partPick !== null) setPart(partPick, { catId: o.id });
+                    else if (picker === "cat") pickCat(o.id);
+                    else setAccId(o.id);
+                    setPicker(null);
+                  }}
                     style={{ flex: "none", minHeight: 48, border: 0, borderTop: i ? "1px solid var(--hair)" : 0, background: "transparent", display: "flex", alignItems: "center", gap: 10, padding: "0 4px", textAlign: "left" }}>
                     <span style={{ width: 10, height: 10, borderRadius: 5, background: dot, flex: "none" }} />
                     <span style={{ flex: 1, fontSize: 15, fontWeight: on ? 800 : 500 }}>{o.name}</span>

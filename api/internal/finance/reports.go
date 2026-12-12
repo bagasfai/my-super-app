@@ -44,7 +44,7 @@ type TopExpense struct {
 	CategoryColor *string    `json:"category_color"`
 	AccountName   string     `json:"account_name"`
 	MerchantName  *string    `json:"merchant_name"`
-	SliceNo       int        `json:"slice_no,omitempty"` // a card instalment: this month's slice of slice_of
+	SliceNo       int        `json:"slice_no,omitempty"` // a card instalment: this month's slice of slice_of; a split: which part
 	SliceOf       int        `json:"slice_of,omitempty"`
 	Line          string     `json:"line"` // purchase, or the interest / admin fee of a card instalment
 }
@@ -261,8 +261,9 @@ func (s *Service) Reports(ctx context.Context, p platform.Principal, around *htt
 	}
 	for _, t := range top {
 		te := TopExpense{ID: t.ID, TxnDate: httpx.NewDate(t.TxnDate), Amount: -t.Amount, Note: t.Note, AccountName: t.AccountName, MerchantName: t.MerchantName, Line: t.Line}
+		te.SliceNo = int(t.SliceNo)
 		if t.SliceOf > 1 {
-			te.SliceNo, te.SliceOf = int(t.SliceNo), int(t.SliceOf)
+			te.SliceOf = int(t.SliceOf)
 		}
 		if t.CategoryID != nil {
 			c := ci.byID[*t.CategoryID]

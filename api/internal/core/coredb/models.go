@@ -283,6 +283,15 @@ type FinanceTransaction struct {
 	EventID         *uuid.UUID
 }
 
+type FinanceTransactionSplit struct {
+	ID            uuid.UUID
+	TransactionID uuid.UUID
+	CategoryID    uuid.UUID
+	Amount        int64
+	Note          *string
+	SortOrder     int32
+}
+
 type FinanceTransactionTag struct {
 	TransactionID uuid.UUID
 	TagID         uuid.UUID

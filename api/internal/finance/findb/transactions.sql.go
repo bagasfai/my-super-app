@@ -36,6 +36,43 @@ func (q *Queries) ClearTransactionTags(ctx context.Context, transactionID uuid.U
 	return err
 }
 
+const countSplits = `-- name: CountSplits :one
+SELECT COUNT(*)::int FROM finance.transaction_splits WHERE transaction_id = $1
+`
+
+func (q *Queries) CountSplits(ctx context.Context, transactionID uuid.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, countSplits, transactionID)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const createSplit = `-- name: CreateSplit :exec
+INSERT INTO finance.transaction_splits (id, transaction_id, category_id, amount, note, sort_order)
+VALUES ($1, $2, $3, $4, $5, $6)
+`
+
+type CreateSplitParams struct {
+	ID            uuid.UUID
+	TransactionID uuid.UUID
+	CategoryID    uuid.UUID
+	Amount        int64
+	Note          *string
+	SortOrder     int32
+}
+
+func (q *Queries) CreateSplit(ctx context.Context, arg CreateSplitParams) error {
+	_, err := q.db.Exec(ctx, createSplit,
+		arg.ID,
+		arg.TransactionID,
+		arg.CategoryID,
+		arg.Amount,
+		arg.Note,
+		arg.SortOrder,
+	)
+	return err
+}
+
 const createTransaction = `-- name: CreateTransaction :one
 INSERT INTO finance.transactions (id, user_id, account_id, txn_date, amount, kind, category_id, merchant_id, note, transfer_group_id, bill_id, template_id, event_id)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
@@ -93,6 +130,15 @@ func (q *Queries) CreateTransaction(ctx context.Context, arg CreateTransactionPa
 		&i.EventID,
 	)
 	return i, err
+}
+
+const deleteSplitsForTxn = `-- name: DeleteSplitsForTxn :exec
+DELETE FROM finance.transaction_splits WHERE transaction_id = $1
+`
+
+func (q *Queries) DeleteSplitsForTxn(ctx context.Context, transactionID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteSplitsForTxn, transactionID)
+	return err
 }
 
 const deleteTransaction = `-- name: DeleteTransaction :exec
@@ -247,6 +293,11 @@ SELECT t.id, t.account_id, t.txn_date, t.amount, t.kind, t.category_id, t.mercha
        COALESCE(ci.total_count, 0)::int AS installment_count,
        COALESCE(ci.installment_amount, 0)::bigint AS installment_monthly,
        COALESCE(ci.fee_amount, 0)::bigint AS installment_fee,
+       COALESCE((SELECT json_agg(json_build_object('category_id', sp.category_id, 'category_name', spc.name,
+                                                   'category_color', spc.color, 'amount', sp.amount, 'note', sp.note)
+                                 ORDER BY sp.sort_order)
+                 FROM finance.transaction_splits sp JOIN finance.categories spc ON spc.id = sp.category_id
+                 WHERE sp.transaction_id = t.id), '[]')::json AS splits,
        COALESCE((SELECT array_agg(g.name ORDER BY g.name)::text[]
                  FROM finance.transaction_tags tt JOIN core.tags g ON g.id = tt.tag_id
                  WHERE tt.transaction_id = t.id), '{}')::text[] AS tags
@@ -269,7 +320,9 @@ WHERE t.user_id = $1
   AND ($4::date IS NULL OR t.txn_date <= $4)
   AND ($5::uuid IS NULL OR t.account_id = $5)
   AND ($6::uuid IS NULL OR t.event_id = $6)
-  AND ($7::uuid IS NULL OR t.category_id = $7 OR c.parent_id = $7)
+  AND ($7::uuid IS NULL OR t.category_id = $7 OR c.parent_id = $7
+       OR EXISTS (SELECT 1 FROM finance.transaction_splits fs JOIN finance.categories fc ON fc.id = fs.category_id
+                  WHERE fs.transaction_id = t.id AND (fs.category_id = $7 OR fc.parent_id = $7)))
   AND ($8::text IS NULL OR t.note ILIKE '%' || $8 || '%' OR c.name ILIKE '%' || $8 || '%')
   AND NOT ($9::bool AND t.kind = 'transfer' AND t.amount < 0)
   AND ($10::date IS NULL
@@ -315,6 +368,7 @@ type ListTransactionsRow struct {
 	InstallmentCount   int32
 	InstallmentMonthly int64
 	InstallmentFee     int64
+	Splits             []byte
 	Tags               []string
 }
 
@@ -364,6 +418,7 @@ func (q *Queries) ListTransactions(ctx context.Context, arg ListTransactionsPara
 			&i.InstallmentCount,
 			&i.InstallmentMonthly,
 			&i.InstallmentFee,
+			&i.Splits,
 			&i.Tags,
 		); err != nil {
 			return nil, err

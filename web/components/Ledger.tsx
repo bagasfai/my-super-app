@@ -14,6 +14,7 @@ function title(t: Txn) {
   if (t.note) return t.note;
   if (t.kind === "transfer") return "Transfer";
   if (t.kind === "opening") return "Saldo awal";
+  if (t.splits && t.splits.length > 1) return `${t.splits[0].category_name} + ${t.splits.length - 1} lainnya`;
   return t.category_name ?? "Tanpa kategori";
 }
 
@@ -54,6 +55,7 @@ export function Ledger({ txns, today, icons, onOpen }: {
                       <div className="row-title">{title(t)}</div>
                       <div className="row-sub">
                         {sub(t)}
+                        {t.splits && t.splits.length > 1 ? <span className="row-parts">{t.splits.length} kategori</span> : null}
                         {t.installment_count ? <span className="row-split">cicilan {t.installment_count}x</span> : null}
                         {t.event_name && <span className="row-event">{t.event_name}</span>}
                         {t.tags.map((g) => <span key={g} style={{ marginLeft: 6, color: "var(--link)", fontWeight: 700 }}>#{g}</span>)}

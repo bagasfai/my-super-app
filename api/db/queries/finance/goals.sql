@@ -85,6 +85,6 @@ ORDER BY l.event_id, l.sort_order;
 -- name: EventSpending :many
 -- Every expense filed under an event, with its category and parent so it can land on a line.
 SELECT t.event_id::uuid AS event_id, t.id, t.amount, t.category_id, c.parent_id AS parent_category_id
-FROM finance.transactions t
+FROM finance.txn_lines t
 LEFT JOIN finance.categories c ON c.id = t.category_id
 WHERE t.user_id = $1 AND t.event_id IS NOT NULL AND t.kind = 'expense';

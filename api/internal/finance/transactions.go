@@ -41,6 +41,7 @@ type Txn struct {
 	InstallmentOf   int        `json:"installment_count,omitempty"` // months a card purchase is split into
 	InstallmentPer  int64      `json:"installment_monthly,omitempty"` // what the bank bills a month, interest included
 	InstallmentFee  int64      `json:"installment_fee,omitempty"`
+	Splits          []TxnSplit `json:"splits"` // empty unless the receipt is split across categories
 }
 
 func toTxn(r findb.ListTransactionsRow) Txn {
@@ -50,7 +51,7 @@ func toTxn(r findb.ListTransactionsRow) Txn {
 		CategoryName: r.CategoryName, CategoryParent: r.CategoryParentName, CategoryColor: r.CategoryColor,
 		Note: r.Note, TransferGroupID: r.TransferGroupID, Tags: r.Tags, CreatedAt: r.CreatedAt,
 		EventID: r.EventID, EventName: r.EventName, InstallmentOf: int(r.InstallmentCount),
-		InstallmentPer: r.InstallmentMonthly, InstallmentFee: r.InstallmentFee,
+		InstallmentPer: r.InstallmentMonthly, InstallmentFee: r.InstallmentFee, Splits: decodeSplits(r.Splits),
 	}
 	if r.FromAccountID != nil {
 		t.FromAccountID = r.FromAccountID
@@ -157,6 +158,9 @@ type CreateTxnInput struct {
 	InstallmentCount   int16 `json:"installment_count"`
 	InstallmentMonthly int64 `json:"installment_monthly"` // billed a month, interest included; 0 = interest-free
 	InstallmentFee     int64 `json:"installment_fee"`     // one-time admin fee
+	// Splits files parts of the receipt under their own categories; the first part's category
+	// becomes the transaction's.
+	Splits []SplitInput `json:"splits"`
 }
 
 // checkRefs validates that every referenced row belongs to the user. IDs from the body are never trusted.
@@ -250,10 +254,19 @@ func (s *Service) CreateTransaction(ctx context.Context, p platform.Principal, i
 	} else if in.TxnDate.After(today) {
 		f.Add("txn_date", "tidak boleh di masa depan")
 	}
+	if len(in.Splits) > 0 {
+		in.CategoryID = &in.Splits[0].CategoryID
+		if in.InstallmentCount > 0 {
+			f.Add("splits", "belanja yang dicicil belum bisa dipecah kategorinya")
+		}
+	}
 	var out Txn
 	err := dbx.InTx(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
 		if err := s.checkRefs(ctx, q, p, f, in.AccountID, in.CategoryID, in.Kind, in.TagIDs); err != nil {
+			return err
+		}
+		if err := checkSplits(ctx, q, p, f, in.Kind, in.Amount, in.Splits); err != nil {
 			return err
 		}
 		if err := checkEvent(ctx, q, p, f, in.EventID, in.Kind); err != nil {
@@ -283,6 +296,9 @@ func (s *Service) CreateTransaction(ctx context.Context, p platform.Principal, i
 			if err := q.AddTransactionTag(ctx, findb.AddTransactionTagParams{TransactionID: id, TagID: tag}); err != nil {
 				return err
 			}
+		}
+		if err := replaceSplits(ctx, q, id, in.Splits); err != nil {
+			return err
 		}
 		if err := s.syncSalary(ctx, q, p, id, in.Kind, in.CategoryID, in.TxnDate.Time, false); err != nil {
 			return err
@@ -318,6 +334,7 @@ type UpdateTxnInput struct {
 	InstallmentCount   *int16 `json:"installment_count"`
 	InstallmentMonthly *int64 `json:"installment_monthly"`
 	InstallmentFee     *int64 `json:"installment_fee"`
+	Splits             *[]SplitInput `json:"splits"` // left out keeps the parts, [] removes the split
 }
 
 func (in CreateTxnInput) split() CardSplit {
@@ -358,6 +375,9 @@ func (s *Service) UpdateTransaction(ctx context.Context, p platform.Principal, i
 		if in.CategoryID != nil {
 			next.CategoryID = in.CategoryID
 		}
+		if in.Splits != nil && len(*in.Splits) > 0 {
+			next.CategoryID = &(*in.Splits)[0].CategoryID
+		}
 		if in.Note != nil {
 			next.Note = cleanNote(in.Note)
 		}
@@ -377,6 +397,18 @@ func (s *Service) UpdateTransaction(ctx context.Context, p platform.Principal, i
 			if err := checkEvent(ctx, q, p, f, next.EventID, cur.Kind); err != nil {
 				return err
 			}
+		}
+		parts, err := q.CountSplits(ctx, id)
+		if err != nil {
+			return err
+		}
+		if in.Splits != nil {
+			if err := checkSplits(ctx, q, p, f, cur.Kind, next.Amount, *in.Splits); err != nil {
+				return err
+			}
+			parts = int32(len(*in.Splits))
+		} else if parts > 0 && next.Amount != cur.Amount {
+			f.Add("splits", "totalnya berubah, ubah juga pecahannya")
 		}
 		var split CardSplit
 		plan, err := q.GetInstallmentForTxn(ctx, findb.GetInstallmentForTxnParams{OriginTxnID: &id, UserID: p.UserID})
@@ -401,11 +433,19 @@ func (s *Service) UpdateTransaction(ctx context.Context, p platform.Principal, i
 		if err := checkCardInstalment(ctx, q, p, f, next.AccountID, cur.Kind, next.Amount, split); err != nil {
 			return err
 		}
+		if parts > 0 && split.Count > 0 {
+			f.Add("splits", "belanja yang dicicil belum bisa dipecah kategorinya")
+		}
 		if err := f.Err(); err != nil {
 			return err
 		}
 		if _, err := q.UpdateTransaction(ctx, next); err != nil {
 			return err
+		}
+		if in.Splits != nil {
+			if err := replaceSplits(ctx, q, id, *in.Splits); err != nil {
+				return err
+			}
 		}
 		if split.Count > 0 || hadSplit {
 			title, err := instalmentTitle(ctx, q, p, next.Note, next.CategoryID)

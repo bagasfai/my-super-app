@@ -33,6 +33,11 @@ SELECT t.id, t.account_id, t.txn_date, t.amount, t.kind, t.category_id, t.mercha
        COALESCE(ci.total_count, 0)::int AS installment_count,
        COALESCE(ci.installment_amount, 0)::bigint AS installment_monthly,
        COALESCE(ci.fee_amount, 0)::bigint AS installment_fee,
+       COALESCE((SELECT json_agg(json_build_object('category_id', sp.category_id, 'category_name', spc.name,
+                                                   'category_color', spc.color, 'amount', sp.amount, 'note', sp.note)
+                                 ORDER BY sp.sort_order)
+                 FROM finance.transaction_splits sp JOIN finance.categories spc ON spc.id = sp.category_id
+                 WHERE sp.transaction_id = t.id), '[]')::json AS splits,
        COALESCE((SELECT array_agg(g.name ORDER BY g.name)::text[]
                  FROM finance.transaction_tags tt JOIN core.tags g ON g.id = tt.tag_id
                  WHERE tt.transaction_id = t.id), '{}')::text[] AS tags
@@ -55,7 +60,9 @@ WHERE t.user_id = sqlc.arg(user_id)
   AND (sqlc.narg(to_date)::date IS NULL OR t.txn_date <= sqlc.narg(to_date))
   AND (sqlc.narg(account_id)::uuid IS NULL OR t.account_id = sqlc.narg(account_id))
   AND (sqlc.narg(event_id)::uuid IS NULL OR t.event_id = sqlc.narg(event_id))
-  AND (sqlc.narg(category_id)::uuid IS NULL OR t.category_id = sqlc.narg(category_id) OR c.parent_id = sqlc.narg(category_id))
+  AND (sqlc.narg(category_id)::uuid IS NULL OR t.category_id = sqlc.narg(category_id) OR c.parent_id = sqlc.narg(category_id)
+       OR EXISTS (SELECT 1 FROM finance.transaction_splits fs JOIN finance.categories fc ON fc.id = fs.category_id
+                  WHERE fs.transaction_id = t.id AND (fs.category_id = sqlc.narg(category_id) OR fc.parent_id = sqlc.narg(category_id))))
   AND (sqlc.narg(q)::text IS NULL OR t.note ILIKE '%' || sqlc.narg(q) || '%' OR c.name ILIKE '%' || sqlc.narg(q) || '%')
   AND NOT (sqlc.arg(collapse_transfers)::bool AND t.kind = 'transfer' AND t.amount < 0)
   AND (sqlc.narg(cursor_date)::date IS NULL
@@ -121,3 +128,13 @@ JOIN finance.accounts a ON a.id = t.account_id
 WHERE t.user_id = $1 AND t.kind = 'expense' AND a.archived_at IS NULL
 ORDER BY t.created_at DESC
 LIMIT 1;
+
+-- name: CreateSplit :exec
+INSERT INTO finance.transaction_splits (id, transaction_id, category_id, amount, note, sort_order)
+VALUES ($1, $2, $3, $4, $5, $6);
+
+-- name: DeleteSplitsForTxn :exec
+DELETE FROM finance.transaction_splits WHERE transaction_id = $1;
+
+-- name: CountSplits :one
+SELECT COUNT(*)::int FROM finance.transaction_splits WHERE transaction_id = $1;

@@ -259,7 +259,7 @@ func (q *Queries) EventLinesForUser(ctx context.Context, userID uuid.UUID) ([]Fi
 
 const eventSpending = `-- name: EventSpending :many
 SELECT t.event_id::uuid AS event_id, t.id, t.amount, t.category_id, c.parent_id AS parent_category_id
-FROM finance.transactions t
+FROM finance.txn_lines t
 LEFT JOIN finance.categories c ON c.id = t.category_id
 WHERE t.user_id = $1 AND t.event_id IS NOT NULL AND t.kind = 'expense'
 `

@@ -56,6 +56,7 @@ export interface Txn {
   installment_count?: number;
   installment_monthly?: number;
   installment_fee?: number;
+  splits?: { category_id: string; category_name: string; category_color: string | null; amount: number; note: string | null }[];
 }
 
 export interface Period {
