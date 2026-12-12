@@ -62,3 +62,10 @@ After editing SQL in `api/db/queries`, run `make sqlc`.
 - Three kinds: `fixed` (kost, internet), `card_statement` (amount = card charges in the statement window, `finance.StatementFor`), and `installment` (created with its plan via `POST /installments`).
 - Paying writes the money movement and the payment in one transaction: a fixed bill is an expense, a card bill a transfer into the card, an instalment a transfer of the principal into the loan plus an interest expense (`finance.InstallmentSplit`, flat interest). Undoing a payment deletes those transactions; deleting the transaction from the ledger reopens the bill.
 - T in "Aman dipakai hari ini" = unpaid bills due before the next payday (overdue ones too) + bills paid today, because S is the balance at the start of the day. Bill expenses never count against the daily number or a budget line.
+
+## Laporan (reports)
+
+- `GET /finance/reports?around=YYYY-MM-DD&exclude_tags=id,id` returns one payday period: running spending per day, the usual running spending (average of up to 3 earlier whole periods), spending per top-level category against its usual amount by the same day, cash flow of the last 6 periods, top expenses and income sources.
+- Only `income` and `expense` rows count. Transfers, opening balances and adjustments are left out, so paying a card or moving money between accounts never looks like spending.
+- The pure parts (`finance.Cumulative`, `NormalCurve`, `RollUp`) are in `report_calc.go` with tests.
+- Not yet: card instalments spread over their months (needs a way to link a card purchase to an instalment plan).

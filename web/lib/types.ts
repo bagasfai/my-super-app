@@ -207,3 +207,32 @@ export interface Bills {
   bills: Bill[];
   installments: Installment[];
 }
+
+export interface ReportCategory {
+  id: string | null;
+  name: string;
+  color: string | null;
+  amount: number;
+  normal: number;
+  children?: ReportCategory[];
+}
+
+export interface Report {
+  today: string;
+  period: { start: string; end: string; is_current: boolean; prev: string | null; next: string | null };
+  day: number;
+  days: number;
+  expense: number;
+  income: number;
+  normal_to_date: number;
+  normal_periods: number;
+  curve: number[];
+  normal_curve: number[] | null;
+  cash_flow: { start: string; end: string; income: number; expense: number; partial: boolean }[];
+  categories: ReportCategory[];
+  income_sources: ReportCategory[];
+  top: {
+    id: string; txn_date: string; amount: number; note: string | null; category_name: string | null;
+    category_color: string | null; account_name: string; merchant_name: string | null;
+  }[];
+}

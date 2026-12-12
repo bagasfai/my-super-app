@@ -357,3 +357,47 @@ button:focus-visible, input:focus-visible, a:focus-visible, select:focus-visible
   flex: 1; height: 38px; border: 0; border-radius: 12px; background: none; color: var(--muted); font-size: 14px; font-weight: 700;
 }
 .kind-tabs > button[aria-checked="true"] { background: var(--sheet); color: var(--ink); box-shadow: 0 1px 4px var(--dock-shadow); }
+
+/* Laporan: running-spend chart against the usual pace, category bars with a "usual" mark, cash flow */
+.report-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px 20px 0; font-size: 13px; color: var(--muted); font-weight: 600; }
+.pace-legend { display: flex; gap: 16px; font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+.pace-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.pace-legend i { display: inline-block; width: 18px; }
+.key-solid { height: 3px; border-radius: 2px; background: var(--link); }
+.key-dash { border-top: 2px dashed var(--muted); }
+.key-in { height: 10px; border-radius: 3px; border: 2px solid var(--in-ink); box-sizing: border-box; }
+.key-out { height: 10px; border-radius: 3px; background: var(--out-ink); }
+.pace svg { display: block; touch-action: pan-y; overflow: visible; }
+.pace-grid { stroke: var(--hair); stroke-width: 1; }
+.pace-axis { stroke: var(--hatch); stroke-width: 1.5; }
+.pace-tick { font-size: 11px; font-weight: 600; fill: var(--muted); font-family: var(--font-text); }
+.pace-line { fill: none; stroke: var(--link); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.pace-normal { fill: none; stroke: var(--muted); stroke-width: 2; stroke-dasharray: 5 4; }
+.pace-dot { fill: var(--link); stroke: var(--sheet); stroke-width: 2; }
+.pace-cross { stroke: var(--ink); stroke-width: 1; opacity: 0.35; }
+.pace-tip {
+  position: absolute; top: 0; display: flex; flex-direction: column; gap: 1px; padding: 6px 10px; border-radius: 10px;
+  background: var(--sheet); box-shadow: 0 2px 10px var(--dock-shadow); font-size: 12px; color: var(--muted); pointer-events: none; white-space: nowrap;
+}
+.pace-tip b { color: var(--ink); font-size: 13px; }
+
+.cat-row { border-radius: 16px; background: var(--field); padding: 8px 14px 12px; }
+.cat-head { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: none; padding: 0; color: var(--ink); text-align: left; }
+.cat-head:disabled { color: var(--ink); }
+.cat-track { position: relative; height: 8px; margin-top: 8px; border-radius: 4px; background: var(--hatch); opacity: 0.9; }
+.cat-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; }
+.cat-track .line-pace { top: -4px; bottom: -4px; }
+.cat-kids { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+.cat-kids li { display: flex; justify-content: space-between; color: var(--muted); }
+
+.cf-in { fill: none; stroke: var(--in-ink); stroke-width: 2; }
+.cf-out { fill: var(--out-ink); }
+.cf-table { margin-top: 8px; font-size: 13px; }
+.cf-table summary { cursor: pointer; color: var(--link); font-weight: 700; padding: 6px 0; }
+.cf-table table { width: 100%; border-collapse: collapse; }
+.cf-table th, .cf-table td { text-align: right; padding: 5px 0; border-bottom: 1px solid var(--hair); }
+.cf-table th:first-child { text-align: left; font-weight: 600; }
+
+.top-list { list-style: none; margin: 0; padding: 2px 14px 0; display: flex; flex-direction: column; gap: 6px; }
+.top-list > li { display: flex; align-items: center; gap: 12px; border-radius: 16px; background: var(--field); padding: 10px 14px; min-height: 56px; }
+.top-dot { flex: none; width: 12px; height: 12px; border-radius: 6px; }

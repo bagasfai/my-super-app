@@ -2,7 +2,7 @@
 
 import { QueryClient, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { api, ApiError } from "./api";
-import type { Account, Bills, Budget, Category, Home, NetWorth, Period, Tag, Txn } from "./types";
+import type { Account, Bills, Report, Budget, Category, Home, NetWorth, Period, Tag, Txn } from "./types";
 
 export function makeQueryClient() {
   return new QueryClient({
@@ -24,6 +24,7 @@ export const keys = {
   budget: (around: string) => ["finance", "budget", around] as const,
   tags: ["core", "tags"] as const,
   bills: ["finance", "bills"] as const,
+  reports: (around: string, exclude: string) => ["finance", "reports", around, exclude] as const,
 };
 
 export function useHome() {
@@ -81,6 +82,18 @@ export function useBills() {
   return useQuery({ queryKey: keys.bills, queryFn: ({ signal }) => api<Bills>("/finance/bills", { signal }) });
 }
 
+export function useReport(around: string | null, excludeTags: string[]) {
+  const exclude = [...excludeTags].sort().join(",");
+  const qs = new URLSearchParams();
+  if (around) qs.set("around", around);
+  if (exclude) qs.set("exclude_tags", exclude);
+  return useQuery({
+    queryKey: keys.reports(around ?? "", exclude),
+    queryFn: ({ signal }) => api<Report>(`/finance/reports${qs.size ? `?${qs}` : ""}`, { signal }),
+    placeholderData: (prev) => prev,
+  });
+}
+
 export function useTags() {
   return useQuery({
     queryKey: keys.tags,
@@ -96,7 +109,7 @@ export function refreshAfterBudgetChange(qc: QueryClient) {
 }
 
 export function refreshAfterMoneyChange(qc: QueryClient) {
-  for (const key of [keys.home, keys.accounts, ["finance", "transactions"], ["finance", "budget"], keys.bills]) {
+  for (const key of [keys.home, keys.accounts, ["finance", "transactions"], ["finance", "budget"], keys.bills, ["finance", "reports"]]) {
     qc.invalidateQueries({ queryKey: key });
   }
 }

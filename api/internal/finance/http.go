@@ -63,6 +63,7 @@ func (s *Service) Routes(r chi.Router) {
 	r.Method(http.MethodPost, "/bills/{id}/skip", h(s.handleSkipBill))
 	r.Method(http.MethodDelete, "/bills/{id}/payments/{due}", h(s.handleUndoPayment))
 	r.Method(http.MethodPost, "/installments", h(s.handleCreateInstallment))
+	r.Method(http.MethodGet, "/reports", h(s.handleReports))
 }
 
 func idParam(r *http.Request) (uuid.UUID, error) {
@@ -697,5 +698,28 @@ func (s *Service) handleCreateInstallment(w http.ResponseWriter, r *http.Request
 		return err
 	}
 	httpx.JSON(w, http.StatusCreated, v)
+	return nil
+}
+
+func (s *Service) handleReports(w http.ResponseWriter, r *http.Request) error {
+	around, err := aroundParam(r)
+	if err != nil {
+		return err
+	}
+	var exclude []uuid.UUID
+	if raw := r.URL.Query().Get("exclude_tags"); raw != "" {
+		for _, part := range strings.Split(raw, ",") {
+			id, err := uuid.Parse(strings.TrimSpace(part))
+			if err != nil {
+				return httpx.Validation(map[string]string{"exclude_tags": "daftar id tag tidak valid"})
+			}
+			exclude = append(exclude, id)
+		}
+	}
+	v, err := s.Reports(r.Context(), platform.MustPrincipal(r.Context()), around, exclude)
+	if err != nil {
+		return err
+	}
+	httpx.JSON(w, http.StatusOK, v)
 	return nil
 }
