@@ -20,7 +20,7 @@ export default function LaporanPage() {
   const empty = !!r && r.expense === 0 && r.income === 0 && r.cash_flow.length <= 1;
 
   return (
-    <main className="screen" style={{ paddingBottom: 110 }}>
+    <main className="screen no-fab">
       <header className="topbar">
         <div className="topbar-date">{r ? longToday(r.today) : " "}</div>
         <SyncPill />

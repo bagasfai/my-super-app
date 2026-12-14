@@ -37,7 +37,7 @@ export default function TagihanPage() {
   const open = v?.installments.filter((i) => !i.closed) ?? [];
 
   return (
-    <main className="screen" style={{ paddingBottom: 110 }}>
+    <main className="screen no-fab">
       <header className="topbar">
         <div className="topbar-date">{v ? longToday(v.today) : " "}</div>
         {v && (

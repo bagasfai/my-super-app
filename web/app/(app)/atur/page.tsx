@@ -51,7 +51,7 @@ export default function AturPage() {
   const error = tplQ.error ?? ruleQ.error;
 
   return (
-    <main className="screen" data-page="atur" style={{ paddingBottom: 110 }}>
+    <main className="screen no-fab" data-page="atur">
       <header className="topbar">
         <div className="topbar-date">Atur</div>
         <SyncPill />

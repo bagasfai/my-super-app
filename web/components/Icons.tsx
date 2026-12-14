@@ -64,3 +64,4 @@ export const CloudOff = () => (
 export const Sync = () => (
   <Svg size={15} strokeWidth={2.4}><path d="M21 12a9 9 0 0 1-15.5 6.3L3 16M3 12a9 9 0 0 1 15.5-6.3L21 8M21 3v5h-5M3 21v-5h5" /></Svg>
 );
+export const Funnel = () => <Svg size={18} strokeWidth={2}><path d="M3 5h18l-7 8.5V19l-4 2v-7.5z" /></Svg>;

@@ -234,6 +234,15 @@ type FinanceRule struct {
 	CreatedAt time.Time
 }
 
+type FinanceSavedFilter struct {
+	ID        uuid.UUID
+	UserID    uuid.UUID
+	Name      string
+	Params    []byte
+	SortOrder int32
+	CreatedAt time.Time
+}
+
 type FinanceSetting struct {
 	UserID               uuid.UUID
 	PaydayDay            int16

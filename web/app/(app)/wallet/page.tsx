@@ -51,7 +51,7 @@ export default function WalletPage() {
   const colorOf = (a: Account) => groups.find((g) => g.kinds.includes(a.kind))?.color ?? "ube";
 
   return (
-    <main className="screen" style={{ paddingBottom: 110 }}>
+    <main className="screen no-fab">
       <header className="topbar">
         <div className="topbar-date" />
         <SyncPill />

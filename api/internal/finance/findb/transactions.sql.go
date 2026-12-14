@@ -323,12 +323,22 @@ WHERE t.user_id = $1
   AND ($7::uuid IS NULL OR t.category_id = $7 OR c.parent_id = $7
        OR EXISTS (SELECT 1 FROM finance.transaction_splits fs JOIN finance.categories fc ON fc.id = fs.category_id
                   WHERE fs.transaction_id = t.id AND (fs.category_id = $7 OR fc.parent_id = $7)))
-  AND ($8::text IS NULL OR t.note ILIKE '%' || $8 || '%' OR c.name ILIKE '%' || $8 || '%')
-  AND NOT ($9::bool AND t.kind = 'transfer' AND t.amount < 0)
-  AND ($10::date IS NULL
-       OR (t.txn_date, t.id) < ($10::date, $11::uuid))
+  AND ($8::text IS NULL OR t.note ILIKE '%' || $8 || '%' OR c.name ILIKE '%' || $8 || '%'
+       OR pc.name ILIKE '%' || $8 || '%' OR a.name ILIKE '%' || $8 || '%'
+       OR abs(t.amount) = $9::bigint
+       OR EXISTS (SELECT 1 FROM finance.transaction_tags qt JOIN core.tags qg ON qg.id = qt.tag_id
+                  WHERE qt.transaction_id = t.id AND qg.name ILIKE '%' || $8 || '%'))
+  AND ($10::text IS NULL OR t.kind = $10)
+  -- tag_ids: punya salah satu tag ini. exclude_tag_ids: tidak punya satu pun.
+  AND (COALESCE(cardinality($11::uuid[]), 0) = 0 OR EXISTS (
+         SELECT 1 FROM finance.transaction_tags it WHERE it.transaction_id = t.id AND it.tag_id = ANY($11::uuid[])))
+  AND NOT EXISTS (SELECT 1 FROM finance.transaction_tags xt
+                  WHERE xt.transaction_id = t.id AND xt.tag_id = ANY($12::uuid[]))
+  AND NOT ($13::bool AND t.kind = 'transfer' AND t.amount < 0)
+  AND ($14::date IS NULL
+       OR (t.txn_date, t.id) < ($14::date, $15::uuid))
 ORDER BY t.txn_date DESC, t.id DESC
-LIMIT $12
+LIMIT $16
 `
 
 type ListTransactionsParams struct {
@@ -340,6 +350,10 @@ type ListTransactionsParams struct {
 	EventID           *uuid.UUID
 	CategoryID        *uuid.UUID
 	Q                 *string
+	QAmount           *int64
+	Kind              *string
+	TagIds            []uuid.UUID
+	ExcludeTagIds     []uuid.UUID
 	CollapseTransfers bool
 	CursorDate        *time.Time
 	CursorID          *uuid.UUID
@@ -384,6 +398,10 @@ func (q *Queries) ListTransactions(ctx context.Context, arg ListTransactionsPara
 		arg.EventID,
 		arg.CategoryID,
 		arg.Q,
+		arg.QAmount,
+		arg.Kind,
+		arg.TagIds,
+		arg.ExcludeTagIds,
 		arg.CollapseTransfers,
 		arg.CursorDate,
 		arg.CursorID,
@@ -525,6 +543,87 @@ func (q *Queries) SpendableBalanceBefore(ctx context.Context, arg SpendableBalan
 	var column_1 int64
 	err := row.Scan(&column_1)
 	return column_1, err
+}
+
+const sumTransactions = `-- name: SumTransactions :one
+SELECT COUNT(*)::int AS count,
+       COALESCE(SUM(x.amt) FILTER (WHERE x.kind IN ('expense', 'income') AND x.amt > 0), 0)::bigint AS money_in,
+       COALESCE(-SUM(x.amt) FILTER (WHERE x.kind IN ('expense', 'income') AND x.amt < 0), 0)::bigint AS money_out
+FROM (
+SELECT t.kind,
+       CASE WHEN $1::uuid IS NOT NULL AND EXISTS (SELECT 1 FROM finance.transaction_splits ss WHERE ss.transaction_id = t.id)
+            THEN (SELECT COALESCE(SUM(fs.amount), 0) FROM finance.transaction_splits fs JOIN finance.categories fc ON fc.id = fs.category_id
+                  WHERE fs.transaction_id = t.id AND (fs.category_id = $1 OR fc.parent_id = $1))
+            ELSE t.amount END AS amt
+FROM finance.transactions t
+JOIN finance.accounts a ON a.id = t.account_id
+LEFT JOIN finance.categories c ON c.id = t.category_id
+LEFT JOIN finance.categories pc ON pc.id = c.parent_id
+WHERE t.user_id = $2
+  AND ($3::date IS NULL OR t.txn_date >= $3)
+  AND ($4::date IS NULL OR t.txn_date <= $4)
+  AND ($5::uuid IS NULL OR t.account_id = $5)
+  AND ($6::uuid IS NULL OR t.event_id = $6)
+  AND ($1::uuid IS NULL OR t.category_id = $1 OR c.parent_id = $1
+       OR EXISTS (SELECT 1 FROM finance.transaction_splits fs JOIN finance.categories fc ON fc.id = fs.category_id
+                  WHERE fs.transaction_id = t.id AND (fs.category_id = $1 OR fc.parent_id = $1)))
+  AND ($7::text IS NULL OR t.note ILIKE '%' || $7 || '%' OR c.name ILIKE '%' || $7 || '%'
+       OR pc.name ILIKE '%' || $7 || '%' OR a.name ILIKE '%' || $7 || '%'
+       OR abs(t.amount) = $8::bigint
+       OR EXISTS (SELECT 1 FROM finance.transaction_tags qt JOIN core.tags qg ON qg.id = qt.tag_id
+                  WHERE qt.transaction_id = t.id AND qg.name ILIKE '%' || $7 || '%'))
+  AND ($9::text IS NULL OR t.kind = $9)
+  -- tag_ids: punya salah satu tag ini. exclude_tag_ids: tidak punya satu pun.
+  AND (COALESCE(cardinality($10::uuid[]), 0) = 0 OR EXISTS (
+         SELECT 1 FROM finance.transaction_tags it WHERE it.transaction_id = t.id AND it.tag_id = ANY($10::uuid[])))
+  AND NOT EXISTS (SELECT 1 FROM finance.transaction_tags xt
+                  WHERE xt.transaction_id = t.id AND xt.tag_id = ANY($11::uuid[]))
+  AND NOT ($12::bool AND t.kind = 'transfer' AND t.amount < 0)
+) x
+`
+
+type SumTransactionsParams struct {
+	CategoryID        *uuid.UUID
+	UserID            uuid.UUID
+	FromDate          *time.Time
+	ToDate            *time.Time
+	AccountID         *uuid.UUID
+	EventID           *uuid.UUID
+	Q                 *string
+	QAmount           *int64
+	Kind              *string
+	TagIds            []uuid.UUID
+	ExcludeTagIds     []uuid.UUID
+	CollapseTransfers bool
+}
+
+type SumTransactionsRow struct {
+	Count    int32
+	MoneyIn  int64
+	MoneyOut int64
+}
+
+// Total masuk/keluar untuk filter yang sama dengan ListTransactions (tanpa halaman). Hanya
+// pemasukan dan pengeluaran yang dihitung: transfer, saldo awal, dan penyesuaian tidak. Kalau filter kategori kena struk split, yang dihitung
+// hanya bagian split yang cocok.
+func (q *Queries) SumTransactions(ctx context.Context, arg SumTransactionsParams) (SumTransactionsRow, error) {
+	row := q.db.QueryRow(ctx, sumTransactions,
+		arg.CategoryID,
+		arg.UserID,
+		arg.FromDate,
+		arg.ToDate,
+		arg.AccountID,
+		arg.EventID,
+		arg.Q,
+		arg.QAmount,
+		arg.Kind,
+		arg.TagIds,
+		arg.ExcludeTagIds,
+		arg.CollapseTransfers,
+	)
+	var i SumTransactionsRow
+	err := row.Scan(&i.Count, &i.MoneyIn, &i.MoneyOut)
+	return i, err
 }
 
 const updateTransaction = `-- name: UpdateTransaction :one

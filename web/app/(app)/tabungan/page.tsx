@@ -47,7 +47,7 @@ export default function TabunganPage() {
       : `Periode ini masih Rp${num(v.planned_savings)} lagi untuk ${dueGoals.length} tabungan.`;
 
   return (
-    <main className="screen" data-page="tabungan" style={{ paddingBottom: 110 }}>
+    <main className="screen no-fab" data-page="tabungan">
       <header className="topbar">
         <div className="topbar-date">{today ? longToday(today) : " "}</div>
         <SyncPill />

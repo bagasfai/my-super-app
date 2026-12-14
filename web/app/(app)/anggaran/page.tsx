@@ -43,7 +43,7 @@ export default function AnggaranPage() {
   const colorIndex = new Map(b?.lines.map((l, i) => [l.id, i]) ?? []);
 
   return (
-    <main className="screen" style={{ paddingBottom: 110 }}>
+    <main className="screen no-fab">
       <header className="topbar">
         <div className="topbar-date">{b ? longToday(b.today) : " "}</div>
         {b && (

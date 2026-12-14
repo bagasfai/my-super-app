@@ -69,6 +69,9 @@ type TxnFilter struct {
 	EventID    *uuid.UUID
 	CategoryID *uuid.UUID
 	Q          *string
+	Kind       *string     // expense, income, transfer
+	TagIDs     []uuid.UUID // punya salah satu
+	ExcludeTag []uuid.UUID // tidak punya satu pun
 	Cursor     string
 	Limit      int32
 }
@@ -100,6 +103,7 @@ func (s *Service) ListTransactions(ctx context.Context, p platform.Principal, f 
 	}
 	params := findb.ListTransactionsParams{
 		UserID: p.UserID, FromDate: f.From, ToDate: f.To, AccountID: f.AccountID, EventID: f.EventID, CategoryID: f.CategoryID, Q: f.Q,
+		QAmount: searchAmount(f.Q), Kind: f.Kind, TagIds: nonNilIDs(f.TagIDs), ExcludeTagIds: nonNilIDs(f.ExcludeTag),
 		CollapseTransfers: f.AccountID == nil,
 		RowLimit:          limit + 1, // one extra row tells us whether there is a next page
 	}
@@ -134,7 +138,8 @@ func (s *Service) GetTransaction(ctx context.Context, p platform.Principal, id u
 }
 
 func getTxn(ctx context.Context, q *findb.Queries, userID, id uuid.UUID) (Txn, error) {
-	rows, err := q.ListTransactions(ctx, findb.ListTransactionsParams{UserID: userID, ID: &id, RowLimit: 1})
+	rows, err := q.ListTransactions(ctx, findb.ListTransactionsParams{UserID: userID, ID: &id, RowLimit: 1,
+		TagIds: []uuid.UUID{}, ExcludeTagIds: []uuid.UUID{}})
 	if err != nil {
 		return Txn{}, err
 	}

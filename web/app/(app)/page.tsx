@@ -6,7 +6,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import type { Category, Suggestion, Txn } from "@/lib/types";
 import { api, ApiError, newKey } from "@/lib/api";
 import { longToday, num, toISODate } from "@/lib/format";
-import { refreshAfterMoneyChange, useAccounts, useCategories, useEvents, useHome, usePeriod, useTransactions } from "@/lib/queries";
+import { refreshAfterMoneyChange, useAccounts, useCategories, useEvents, useHome, usePeriod, useSavedFilters, useTags, useTransactions } from "@/lib/queries";
+import { emptyFilter, isEmptyFilter, normalize, type TxnFilter } from "@/lib/filters";
+import { FilterBar, FilterSheet } from "@/components/TxnFilters";
 import { SafeHeader } from "@/components/SafeHeader";
 import { PeriodCard } from "@/components/PeriodCard";
 import { Ledger } from "@/components/Ledger";
@@ -29,6 +31,9 @@ export default function TransaksiPage() {
   const [toast, setToast] = useState<null | { text: string; undo?: () => void }>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [queueOpen, setQueueOpen] = useState(false);
+  const [filter, setFilter] = useState<TxnFilter>(emptyFilter);
+  const [filterOpen, setFilterOpen] = useState(false);
+  const filtering = !isEmptyFilter(filter);
   const outbox = useOutbox();
   const offline = useOffline();
 
@@ -42,7 +47,11 @@ export default function TransaksiPage() {
   const localToday = useSyncExternalStore(noSubscribe, () => toISODate(new Date()), () => "");
   const today = home.data && home.data.today > localToday ? home.data.today : localToday;
 
-  const txq = useTransactions(shownPeriod?.start);
+  const txq = useTransactions(shownPeriod?.start, filter);
+  const tagsQ = useTags();
+  const savedQ = useSavedFilters();
+  const savedFilters = useMemo(() => (savedQ.data?.filters ?? []).map((f) => ({ ...f, params: normalize(f.params) })), [savedQ.data]);
+  const totals = txq.data?.pages[0]?.totals;
   const txns = useMemo(() => txq.data?.pages.flatMap((p) => p.transactions) ?? [], [txq.data]);
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = txq;
 
@@ -138,7 +147,7 @@ export default function TransaksiPage() {
     window.history.replaceState(null, "", "/");
     setSheet({ mode: "new" });
   }, [h?.has_accounts]);
-  const pending = shownPeriod ? outbox.filter((x) => x.txn_date >= shownPeriod.start && x.txn_date <= shownPeriod.end) : [];
+  const pending = filtering ? [] : shownPeriod ? outbox.filter((x) => x.txn_date >= shownPeriod.start && x.txn_date <= shownPeriod.end) : [];
   const accounts = accountsQ.data?.accounts ?? [];
   const categories = categoriesQ.data?.categories ?? [];
   const error = home.error ?? accountsQ.error ?? categoriesQ.error ?? txq.error;
@@ -182,7 +191,13 @@ export default function TransaksiPage() {
 
         </div>
         <div className="desk-main">
-          {h && shownPeriod && txq.isSuccess && txns.length === 0 && h.has_accounts && (
+          {h?.has_accounts && (
+            <FilterBar filter={filter} onChange={setFilter} saved={savedFilters} totals={totals}
+              loading={txq.isFetching && !txq.isFetchingNextPage} onOpenSheet={() => setFilterOpen(true)}
+              lookup={{ accounts, categories, tags: tagsQ.data?.tags ?? [] }} />
+          )}
+
+          {h && shownPeriod && txq.isSuccess && txns.length === 0 && h.has_accounts && !filtering && (
             <p style={{ margin: "24px 20px", fontSize: 14, color: "var(--muted)" }}>
               {shownPeriod.is_current ? "Belum ada transaksi di periode ini. Tekan + untuk mencatat yang pertama." : "Tidak ada transaksi di periode ini."}
             </p>
@@ -217,6 +232,10 @@ export default function TransaksiPage() {
             onSaved={saved}
           />
         )
+      )}
+      {filterOpen && (
+        <FilterSheet filter={filter} saved={savedFilters} lookup={{ accounts, categories, tags: tagsQ.data?.tags ?? [] }}
+          onApply={(f) => { setFilter(f); setFilterOpen(false); }} onClose={() => setFilterOpen(false)} />
       )}
       {queueOpen && <SyncSheet offline={offline} items={outbox} onClose={() => setQueueOpen(false)} />}
       {toast && (

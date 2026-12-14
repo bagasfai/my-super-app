@@ -2,6 +2,7 @@
 
 import { QueryClient, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { api, ApiError } from "./api";
+import { emptyFilter, filterQuery, isEmptyFilter, type SavedFilter, type TxnFilter, type TxnTotals } from "./filters";
 import type { Account, Bills, Events, Goals, Report, Rule, Template, Budget, Category, Home, NetWorth, Period, Tag, Txn } from "./types";
 
 export function makeQueryClient() {
@@ -22,7 +23,8 @@ export const keys = {
   accounts: ["finance", "accounts"] as const,
   categories: ["finance", "categories"] as const,
   period: (around: string) => ["finance", "period", around] as const,
-  transactions: (period: string) => ["finance", "transactions", period] as const,
+  transactions: (period: string, filter = "") => ["finance", "transactions", period, filter] as const,
+  savedFilters: ["finance", "saved-filters"] as const,
   budget: (around: string) => ["finance", "budget", around] as const,
   tags: ["core", "tags"] as const,
   bills: ["finance", "bills"] as const,
@@ -61,19 +63,34 @@ export function usePeriod(around: string | null) {
   });
 }
 
-type TxnPage = { transactions: Txn[]; next_cursor: string | null };
+type TxnPage = { transactions: Txn[]; next_cursor: string | null; totals?: TxnTotals };
 
-export function useTransactions(period: string | undefined) {
+/** The ledger for a period. With a filter, it may run on all time and asks for totals on the first page. */
+export function useTransactions(period: string | undefined, filter: TxnFilter = emptyFilter) {
+  const active = !isEmptyFilter(filter);
+  const qs = filterQuery(active ? filter : emptyFilter, period);
+  if (active) qs.set("totals", "true");
+  qs.set("limit", "50");
+  const key = active ? qs.toString() : "";
   return useInfiniteQuery({
-    queryKey: keys.transactions(period ?? ""),
-    queryFn: ({ signal, pageParam }) =>
-      api<TxnPage>(
-        `/finance/transactions?period=${period}&limit=50${pageParam ? `&cursor=${encodeURIComponent(pageParam)}` : ""}`,
-        { signal },
-      ),
+    queryKey: keys.transactions(active && filter.scope === "all" ? "all" : period ?? "", key),
+    queryFn: ({ signal, pageParam }) => {
+      const page = new URLSearchParams(qs);
+      if (pageParam) page.set("cursor", pageParam);
+      return api<TxnPage>(`/finance/transactions?${page}`, { signal });
+    },
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.next_cursor,
-    enabled: !!period,
+    enabled: !!period || (active && filter.scope === "all"),
+    placeholderData: active ? (prev) => prev : undefined,
+  });
+}
+
+export function useSavedFilters() {
+  return useQuery({
+    queryKey: keys.savedFilters,
+    queryFn: ({ signal }) => api<{ filters: SavedFilter[] }>("/finance/saved-filters", { signal }),
+    staleTime: 5 * 60_000,
   });
 }
 

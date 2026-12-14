@@ -91,9 +91,12 @@ button:focus-visible, input:focus-visible, a:focus-visible, select:focus-visible
   min-height: 100dvh;
   margin: 0 auto;
   background: var(--bg-grad);
-  padding-bottom: 170px;
+  /* Room for the dock and the + button, plus the phone's home-indicator strip. */
+  padding-bottom: calc(170px + env(safe-area-inset-bottom));
   transition: background 0.3s, color 0.3s;
 }
+/* Screens without the + button only need room for the dock. */
+.screen.no-fab { padding-bottom: calc(110px + env(safe-area-inset-bottom)); }
 
 .icon-btn {
   width: 44px; height: 44px; border-radius: 22px; border: 0; background: transparent;
@@ -163,7 +166,7 @@ button:focus-visible, input:focus-visible, a:focus-visible, select:focus-visible
 /* Dock */
 .dock {
   position: fixed; z-index: 5; left: 50%; transform: translateX(-50%);
-  width: min(452px, calc(100% - 28px)); bottom: 16px; height: 64px; border-radius: 31px;
+  width: min(452px, calc(100% - 28px)); bottom: calc(16px + env(safe-area-inset-bottom)); height: 64px; border-radius: 31px;
   background: var(--dock); border: 1px solid var(--dock-border);
   backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
   display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); padding: 0 6px;
@@ -175,7 +178,7 @@ button:focus-visible, input:focus-visible, a:focus-visible, select:focus-visible
 }
 .dock a[aria-current="page"] { background: var(--action); color: var(--action-ink); }
 .fab {
-  position: fixed; z-index: 5; bottom: 94px; right: max(20px, calc(50% - 220px));
+  position: fixed; z-index: 5; bottom: calc(94px + env(safe-area-inset-bottom)); right: max(20px, calc(50% - 220px));
   width: 62px; height: 62px; border-radius: 31px; border: 0; background: var(--action); color: var(--action-ink);
   box-shadow: 0 10px 28px var(--glow); display: flex; align-items: center; justify-content: center;
 }
@@ -427,7 +430,7 @@ button:focus-visible, input:focus-visible, a:focus-visible, select:focus-visible
   .screen {
     max-width: 1240px; margin: 0 0 0 240px; padding: 0 40px 64px; background: none; min-height: 100dvh;
   }
-  .screen[style] { padding-bottom: 64px !important; }
+  .screen[style], .screen.no-fab { padding-bottom: 64px !important; }
 
   .dock {
     left: 16px; top: 16px; bottom: 16px; transform: none; width: 208px; height: auto; border-radius: 28px;
@@ -723,3 +726,71 @@ button:focus-visible, input:focus-visible, a:focus-visible, select:focus-visible
 .install-card { border-style: solid; border-color: var(--hair); }
 .install-card img { flex: none; border-radius: 12px; }
 .install-card p { color: var(--ink); font-weight: 600; }
+
+/* ---------- Cari & filter transaksi ---------- */
+.tf { padding: 14px 20px 0; display: flex; flex-direction: column; gap: 10px; }
+.tf-row { display: flex; gap: 8px; align-items: center; }
+.tf-search {
+  flex: 1; min-width: 0; height: 46px; border-radius: 23px; background: var(--glass); border: 1.5px solid var(--hair);
+  display: flex; align-items: center; gap: 8px; padding: 0 6px 0 14px; color: var(--muted);
+}
+.tf-search:focus-within { border-color: var(--ink); color: var(--ink); }
+.tf-search input { flex: 1; min-width: 0; border: 0; background: none; outline: none; font-size: 15px; color: var(--ink); }
+.tf-search input::placeholder { color: var(--muted); }
+.tf-search input::-webkit-search-cancel-button { display: none; }
+.tf-x { width: 34px; height: 34px; border-radius: 17px; border: 0; background: var(--field); display: flex; align-items: center; justify-content: center; padding: 0; flex: none; }
+.tf-open {
+  height: 46px; flex: none; border-radius: 23px; border: 0; background: var(--field); padding: 0 14px;
+  display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 700;
+}
+.tf-open b {
+  min-width: 22px; height: 22px; border-radius: 11px; background: var(--action); color: var(--action-ink);
+  font-size: 12px; display: inline-flex; align-items: center; justify-content: center; padding: 0 6px;
+}
+@media (max-width: 380px) { .tf-open-label { display: none; } }
+.tf-saved { display: flex; gap: 6px; overflow-x: auto; margin: 0 -20px; padding: 0 20px; }
+.tf .chip[aria-pressed="true"], .tf-group .chip[aria-pressed="true"] { background: var(--ube); }
+.tf-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.tf-chips li {
+  display: inline-flex; align-items: center; gap: 2px; height: 30px; padding: 0 2px 0 12px; border-radius: 15px;
+  background: var(--pandan); color: var(--on-pastel); font-size: 13px; font-weight: 700;
+}
+.tf-chips li[data-without] { background: var(--rose); }
+.tf-chips li button { width: 28px; height: 28px; border-radius: 14px; border: 0; background: none; display: flex; align-items: center; justify-content: center; padding: 0; }
+.tf-sum { margin: 0; font-size: 14px; color: var(--muted); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; transition: opacity 0.2s; }
+.tf-sum b { color: var(--ink); font-weight: 700; }
+.tf-sum[data-loading] { opacity: 0.55; }
+
+.tf-group { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.tf-group legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.tf-opts { display: flex; flex-wrap: wrap; gap: 6px; }
+.tf-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+@media (max-width: 380px) { .tf-two { grid-template-columns: 1fr; } }
+
+/* A tag is a three-way switch: unused (#), only these (+), all but these (−, struck through). */
+.tf-tag {
+  height: 34px; padding: 0 14px 0 10px; border-radius: 17px; border: 1.5px dashed var(--hatch); background: transparent;
+  font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px;
+  transition: background 0.15s, border-color 0.15s;
+}
+.tf-tag i {
+  font-style: normal; width: 18px; height: 18px; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center;
+  font-size: 14px; font-weight: 800; line-height: 1; background: var(--field); color: var(--muted);
+}
+.tf-tag[data-state="with"] { border: 1.5px solid transparent; background: var(--pandan); color: var(--on-pastel); }
+.tf-tag[data-state="with"] i { background: var(--on-pastel); color: var(--pandan); }
+.tf-tag[data-state="without"] { border: 1.5px solid transparent; background: var(--rose); color: var(--on-pastel); }
+.tf-tag[data-state="without"] .tf-tag-name { text-decoration: line-through; text-decoration-thickness: 1.5px; }
+.tf-tag[data-state="without"] i { background: var(--on-pastel); color: var(--rose); }
+@media (prefers-reduced-motion: reduce) { .tf-tag, .tf-sum { transition: none; } }
+
+.tf-actions { display: grid; grid-template-columns: auto 1fr; gap: 10px; }
+.tf-actions .ghost-btn { height: 52px; border-radius: 16px; }
+.tf-save { border-top: 1.5px dashed var(--hair); padding-top: 14px; display: flex; flex-direction: column; gap: 8px; }
+.tf-save .field { flex: 1; }
+.tf-danger { color: var(--out-ink); }
+
+@media (min-width: 1024px) {
+  .desk-main .tf { padding: 0 0 4px; }
+  .desk-main .tf-saved { margin: 0; padding: 0; }
+}

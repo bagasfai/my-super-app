@@ -46,6 +46,10 @@ func (s *Service) Routes(r chi.Router) {
 	r.Method(http.MethodPatch, "/transactions/{id}", h(s.handleUpdateTransaction))
 	r.Method(http.MethodDelete, "/transactions/{id}", h(s.handleDeleteTransaction))
 	r.Method(http.MethodPost, "/transfers", s.idempotent(s.handleCreateTransfer))
+	r.Method(http.MethodGet, "/saved-filters", h(s.handleListSavedFilters))
+	r.Method(http.MethodPost, "/saved-filters", h(s.handleCreateSavedFilter))
+	r.Method(http.MethodPatch, "/saved-filters/{id}", h(s.handleUpdateSavedFilter))
+	r.Method(http.MethodDelete, "/saved-filters/{id}", h(s.handleDeleteSavedFilter))
 
 	r.Method(http.MethodGet, "/budget", h(s.handleBudget))
 	r.Method(http.MethodPatch, "/periods/{id}", h(s.handlePatchPeriod))
@@ -369,7 +373,23 @@ func (s *Service) handleListTransactions(w http.ResponseWriter, r *http.Request)
 		}
 	}
 	if v := strings.TrimSpace(q.Get("q")); v != "" {
+		v = trimTo(v, 60)
 		f.Q = &v
+	}
+	if v := q.Get("kind"); v != "" {
+		if !txnKinds[v] {
+			return httpx.BadRequest("kind harus expense, income, atau transfer")
+		}
+		f.Kind = &v
+	}
+	for key, dst := range map[string]*[]uuid.UUID{"tags": &f.TagIDs, "exclude_tags": &f.ExcludeTag} {
+		if v := q.Get(key); v != "" {
+			ids, ok := parseIDList(v)
+			if !ok {
+				return httpx.BadRequest(key + " harus daftar UUID dipisah koma")
+			}
+			*dst = ids
+		}
 	}
 	txns, next, err := s.ListTransactions(r.Context(), p, f)
 	if err != nil {
@@ -379,7 +399,67 @@ func (s *Service) handleListTransactions(w http.ResponseWriter, r *http.Request)
 	if next != "" {
 		nextCursor = &next
 	}
-	httpx.JSON(w, http.StatusOK, map[string]any{"transactions": txns, "next_cursor": nextCursor})
+	out := map[string]any{"transactions": txns, "next_cursor": nextCursor}
+	// Totals only on the first page, and only when asked: the plain list does not need them.
+	if f.Cursor == "" && boolQuery(r, "totals") {
+		t, err := s.SumTransactions(r.Context(), p, f)
+		if err != nil {
+			return err
+		}
+		out["totals"] = t
+	}
+	httpx.JSON(w, http.StatusOK, out)
+	return nil
+}
+
+func (s *Service) handleListSavedFilters(w http.ResponseWriter, r *http.Request) error {
+	v, err := s.ListSavedFilters(r.Context(), platform.MustPrincipal(r.Context()))
+	if err != nil {
+		return err
+	}
+	httpx.JSON(w, http.StatusOK, map[string]any{"filters": v})
+	return nil
+}
+
+func (s *Service) handleCreateSavedFilter(w http.ResponseWriter, r *http.Request) error {
+	var in SavedFilterInput
+	if err := httpx.Decode(r, &in); err != nil {
+		return err
+	}
+	v, err := s.CreateSavedFilter(r.Context(), platform.MustPrincipal(r.Context()), in)
+	if err != nil {
+		return err
+	}
+	httpx.JSON(w, http.StatusCreated, v)
+	return nil
+}
+
+func (s *Service) handleUpdateSavedFilter(w http.ResponseWriter, r *http.Request) error {
+	id, err := idParam(r)
+	if err != nil {
+		return err
+	}
+	var in SavedFilterInput
+	if err := httpx.Decode(r, &in); err != nil {
+		return err
+	}
+	v, err := s.UpdateSavedFilter(r.Context(), platform.MustPrincipal(r.Context()), id, in)
+	if err != nil {
+		return err
+	}
+	httpx.JSON(w, http.StatusOK, v)
+	return nil
+}
+
+func (s *Service) handleDeleteSavedFilter(w http.ResponseWriter, r *http.Request) error {
+	id, err := idParam(r)
+	if err != nil {
+		return err
+	}
+	if err := s.DeleteSavedFilter(r.Context(), platform.MustPrincipal(r.Context()), id); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
 	return nil
 }
 

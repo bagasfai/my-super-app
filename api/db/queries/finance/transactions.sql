@@ -63,7 +63,17 @@ WHERE t.user_id = sqlc.arg(user_id)
   AND (sqlc.narg(category_id)::uuid IS NULL OR t.category_id = sqlc.narg(category_id) OR c.parent_id = sqlc.narg(category_id)
        OR EXISTS (SELECT 1 FROM finance.transaction_splits fs JOIN finance.categories fc ON fc.id = fs.category_id
                   WHERE fs.transaction_id = t.id AND (fs.category_id = sqlc.narg(category_id) OR fc.parent_id = sqlc.narg(category_id))))
-  AND (sqlc.narg(q)::text IS NULL OR t.note ILIKE '%' || sqlc.narg(q) || '%' OR c.name ILIKE '%' || sqlc.narg(q) || '%')
+  AND (sqlc.narg(q)::text IS NULL OR t.note ILIKE '%' || sqlc.narg(q) || '%' OR c.name ILIKE '%' || sqlc.narg(q) || '%'
+       OR pc.name ILIKE '%' || sqlc.narg(q) || '%' OR a.name ILIKE '%' || sqlc.narg(q) || '%'
+       OR abs(t.amount) = sqlc.narg(q_amount)::bigint
+       OR EXISTS (SELECT 1 FROM finance.transaction_tags qt JOIN core.tags qg ON qg.id = qt.tag_id
+                  WHERE qt.transaction_id = t.id AND qg.name ILIKE '%' || sqlc.narg(q) || '%'))
+  AND (sqlc.narg(kind)::text IS NULL OR t.kind = sqlc.narg(kind))
+  -- tag_ids: punya salah satu tag ini. exclude_tag_ids: tidak punya satu pun.
+  AND (COALESCE(cardinality(sqlc.arg(tag_ids)::uuid[]), 0) = 0 OR EXISTS (
+         SELECT 1 FROM finance.transaction_tags it WHERE it.transaction_id = t.id AND it.tag_id = ANY(sqlc.arg(tag_ids)::uuid[])))
+  AND NOT EXISTS (SELECT 1 FROM finance.transaction_tags xt
+                  WHERE xt.transaction_id = t.id AND xt.tag_id = ANY(sqlc.arg(exclude_tag_ids)::uuid[]))
   AND NOT (sqlc.arg(collapse_transfers)::bool AND t.kind = 'transfer' AND t.amount < 0)
   AND (sqlc.narg(cursor_date)::date IS NULL
        OR (t.txn_date, t.id) < (sqlc.narg(cursor_date)::date, sqlc.narg(cursor_id)::uuid))
@@ -138,3 +148,42 @@ DELETE FROM finance.transaction_splits WHERE transaction_id = $1;
 
 -- name: CountSplits :one
 SELECT COUNT(*)::int FROM finance.transaction_splits WHERE transaction_id = $1;
+
+-- name: SumTransactions :one
+-- Total masuk/keluar untuk filter yang sama dengan ListTransactions (tanpa halaman). Hanya
+-- pemasukan dan pengeluaran yang dihitung: transfer, saldo awal, dan penyesuaian tidak. Kalau filter kategori kena struk split, yang dihitung
+-- hanya bagian split yang cocok.
+SELECT COUNT(*)::int AS count,
+       COALESCE(SUM(x.amt) FILTER (WHERE x.kind IN ('expense', 'income') AND x.amt > 0), 0)::bigint AS money_in,
+       COALESCE(-SUM(x.amt) FILTER (WHERE x.kind IN ('expense', 'income') AND x.amt < 0), 0)::bigint AS money_out
+FROM (
+SELECT t.kind,
+       CASE WHEN sqlc.narg(category_id)::uuid IS NOT NULL AND EXISTS (SELECT 1 FROM finance.transaction_splits ss WHERE ss.transaction_id = t.id)
+            THEN (SELECT COALESCE(SUM(fs.amount), 0) FROM finance.transaction_splits fs JOIN finance.categories fc ON fc.id = fs.category_id
+                  WHERE fs.transaction_id = t.id AND (fs.category_id = sqlc.narg(category_id) OR fc.parent_id = sqlc.narg(category_id)))
+            ELSE t.amount END AS amt
+FROM finance.transactions t
+JOIN finance.accounts a ON a.id = t.account_id
+LEFT JOIN finance.categories c ON c.id = t.category_id
+LEFT JOIN finance.categories pc ON pc.id = c.parent_id
+WHERE t.user_id = sqlc.arg(user_id)
+  AND (sqlc.narg(from_date)::date IS NULL OR t.txn_date >= sqlc.narg(from_date))
+  AND (sqlc.narg(to_date)::date IS NULL OR t.txn_date <= sqlc.narg(to_date))
+  AND (sqlc.narg(account_id)::uuid IS NULL OR t.account_id = sqlc.narg(account_id))
+  AND (sqlc.narg(event_id)::uuid IS NULL OR t.event_id = sqlc.narg(event_id))
+  AND (sqlc.narg(category_id)::uuid IS NULL OR t.category_id = sqlc.narg(category_id) OR c.parent_id = sqlc.narg(category_id)
+       OR EXISTS (SELECT 1 FROM finance.transaction_splits fs JOIN finance.categories fc ON fc.id = fs.category_id
+                  WHERE fs.transaction_id = t.id AND (fs.category_id = sqlc.narg(category_id) OR fc.parent_id = sqlc.narg(category_id))))
+  AND (sqlc.narg(q)::text IS NULL OR t.note ILIKE '%' || sqlc.narg(q) || '%' OR c.name ILIKE '%' || sqlc.narg(q) || '%'
+       OR pc.name ILIKE '%' || sqlc.narg(q) || '%' OR a.name ILIKE '%' || sqlc.narg(q) || '%'
+       OR abs(t.amount) = sqlc.narg(q_amount)::bigint
+       OR EXISTS (SELECT 1 FROM finance.transaction_tags qt JOIN core.tags qg ON qg.id = qt.tag_id
+                  WHERE qt.transaction_id = t.id AND qg.name ILIKE '%' || sqlc.narg(q) || '%'))
+  AND (sqlc.narg(kind)::text IS NULL OR t.kind = sqlc.narg(kind))
+  -- tag_ids: punya salah satu tag ini. exclude_tag_ids: tidak punya satu pun.
+  AND (COALESCE(cardinality(sqlc.arg(tag_ids)::uuid[]), 0) = 0 OR EXISTS (
+         SELECT 1 FROM finance.transaction_tags it WHERE it.transaction_id = t.id AND it.tag_id = ANY(sqlc.arg(tag_ids)::uuid[])))
+  AND NOT EXISTS (SELECT 1 FROM finance.transaction_tags xt
+                  WHERE xt.transaction_id = t.id AND xt.tag_id = ANY(sqlc.arg(exclude_tag_ids)::uuid[]))
+  AND NOT (sqlc.arg(collapse_transfers)::bool AND t.kind = 'transfer' AND t.amount < 0)
+) x;
