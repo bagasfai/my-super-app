@@ -9,6 +9,7 @@ import (
 	"os/signal"
 	"syscall"
 	"time"
+	_ "time/tzdata" // users pick IANA zones; do not depend on the image having tzdata
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
@@ -43,7 +44,7 @@ func run() error {
 	}
 
 	clock := platform.SystemClock{}
-	coreSvc := core.NewService(pool, clock, cfg.CookieSecure)
+	coreSvc := core.NewService(pool, clock, core.Options{CookieSecure: cfg.CookieSecure, AllowSignup: cfg.AllowSignup})
 	financeSvc := finance.NewService(pool, clock, coreSvc.Queries())
 	coreSvc.OnNewUser(finance.SeedNewUser)
 
@@ -54,7 +55,7 @@ func run() error {
 	}
 	errCh := make(chan error, 1)
 	go func() {
-		slog.Info("listening", "addr", cfg.Addr)
+		slog.Info("listening", "addr", cfg.Addr, "signup", cfg.AllowSignup, "secure_cookie", cfg.CookieSecure)
 		errCh <- srv.ListenAndServe()
 	}()
 

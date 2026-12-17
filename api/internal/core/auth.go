@@ -36,11 +36,23 @@ type Service struct {
 	q            *coredb.Queries
 	clock        platform.Clock
 	cookieSecure bool
+	allowSignup  bool
+	limiter      *loginLimiter
 	newUserHooks []NewUserHook
 }
 
-func NewService(pool *pgxpool.Pool, clock platform.Clock, cookieSecure bool) *Service {
-	return &Service{pool: pool, q: coredb.New(pool), clock: clock, cookieSecure: cookieSecure}
+type Options struct {
+	CookieSecure bool
+	// AllowSignup off in production once the owner's account exists.
+	AllowSignup bool
+}
+
+func NewService(pool *pgxpool.Pool, clock platform.Clock, opts Options) *Service {
+	return &Service{
+		pool: pool, q: coredb.New(pool), clock: clock,
+		cookieSecure: opts.CookieSecure, allowSignup: opts.AllowSignup,
+		limiter: newLoginLimiter(10, 15*time.Minute),
+	}
 }
 
 func (s *Service) OnNewUser(h NewUserHook) { s.newUserHooks = append(s.newUserHooks, h) }
@@ -77,6 +89,9 @@ func (in *RegisterInput) validate() error {
 }
 
 func (s *Service) Register(ctx context.Context, in RegisterInput) (coredb.CoreUser, error) {
+	if !s.allowSignup {
+		return coredb.CoreUser{}, errSignupClosed
+	}
 	if err := in.validate(); err != nil {
 		return coredb.CoreUser{}, err
 	}
@@ -110,14 +125,23 @@ func (s *Service) Register(ctx context.Context, in RegisterInput) (coredb.CoreUs
 	return user, err
 }
 
-var errBadLogin = &httpx.Error{Status: http.StatusUnauthorized, Code: "invalid_credentials", Message: "Email atau password salah"}
+var (
+	errBadLogin      = &httpx.Error{Status: http.StatusUnauthorized, Code: "invalid_credentials", Message: "Email atau password salah"}
+	errTooManyLogins = &httpx.Error{Status: http.StatusTooManyRequests, Code: "too_many_attempts", Message: "Terlalu banyak percobaan. Coba lagi 15 menit lagi"}
+	errSignupClosed  = &httpx.Error{Status: http.StatusForbidden, Code: "signup_closed", Message: "Pendaftaran akun baru ditutup"}
+)
 
 // Login returns the raw session token; only its SHA-256 is stored.
 func (s *Service) Login(ctx context.Context, email, password, userAgent string) (coredb.CoreUser, string, error) {
-	u, err := s.q.GetUserByEmail(ctx, strings.TrimSpace(strings.ToLower(email)))
+	email = strings.TrimSpace(strings.ToLower(email))
+	if s.limiter.Blocked(email, s.clock.Now()) {
+		return coredb.CoreUser{}, "", errTooManyLogins
+	}
+	u, err := s.q.GetUserByEmail(ctx, email)
 	if dbx.IsNotFound(err) {
 		// Hash anyway so a missing email takes as long as a wrong password.
 		_, _ = HashPassword(password)
+		s.limiter.Fail(email, s.clock.Now())
 		return coredb.CoreUser{}, "", errBadLogin
 	}
 	if err != nil {
@@ -128,8 +152,10 @@ func (s *Service) Login(ctx context.Context, email, password, userAgent string) 
 		return coredb.CoreUser{}, "", err
 	}
 	if !ok {
+		s.limiter.Fail(email, s.clock.Now())
 		return coredb.CoreUser{}, "", errBadLogin
 	}
+	s.limiter.Reset(email)
 	raw := make([]byte, 32)
 	if _, err := rand.Read(raw); err != nil {
 		return coredb.CoreUser{}, "", err
