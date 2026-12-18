@@ -1,9 +1,7 @@
 import type { NextConfig } from "next";
 
+// Local dev only. On Vercel, vercel.json routes /api/v1 to the Go service before this rewrite runs.
 const API_URL = process.env.API_URL ?? "http://localhost:8080";
-if (process.env.VERCEL && !process.env.API_URL) {
-  throw new Error("Set API_URL in the Vercel project (the Go API's https URL) before building.");
-}
 
 const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },

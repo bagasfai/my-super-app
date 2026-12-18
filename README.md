@@ -15,7 +15,7 @@ make web    # http://localhost:3100  (open this one)
 
 Register at `/login`, add accounts in Wallet, then record spending with the + button.
 
-To put it online on free tiers (Vercel + Render + Neon), follow [docs/DEPLOY.md](docs/DEPLOY.md).
+To put it online on free tiers (Vercel + Neon), follow [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ## Layout
 
