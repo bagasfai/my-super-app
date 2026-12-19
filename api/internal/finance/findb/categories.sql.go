@@ -12,6 +12,23 @@ import (
 	"github.com/google/uuid"
 )
 
+const countActiveChildren = `-- name: CountActiveChildren :one
+SELECT count(*) FROM finance.categories
+WHERE parent_id = $1 AND user_id = $2 AND archived_at IS NULL
+`
+
+type CountActiveChildrenParams struct {
+	ParentID *uuid.UUID
+	UserID   uuid.UUID
+}
+
+func (q *Queries) CountActiveChildren(ctx context.Context, arg CountActiveChildrenParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countActiveChildren, arg.ParentID, arg.UserID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createCategory = `-- name: CreateCategory :one
 INSERT INTO finance.categories (id, user_id, parent_id, name, kind, system_key, icon, color, sort_order)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
@@ -56,6 +73,23 @@ func (q *Queries) CreateCategory(ctx context.Context, arg CreateCategoryParams) 
 		&i.ArchivedAt,
 	)
 	return i, err
+}
+
+const deleteCategory = `-- name: DeleteCategory :execrows
+DELETE FROM finance.categories WHERE id = $1 AND user_id = $2
+`
+
+type DeleteCategoryParams struct {
+	ID     uuid.UUID
+	UserID uuid.UUID
+}
+
+func (q *Queries) DeleteCategory(ctx context.Context, arg DeleteCategoryParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteCategory, arg.ID, arg.UserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const getCategory = `-- name: GetCategory :one

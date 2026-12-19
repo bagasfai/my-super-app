@@ -160,6 +160,9 @@ func (s *Service) UpdateCategory(ctx context.Context, p platform.Principal, id u
 		if cur.SystemKey != nil {
 			return Category{}, httpx.Conflict("Kategori sistem tidak bisa diarsip")
 		}
+		if err := s.noActiveChildren(ctx, p, id); err != nil {
+			return Category{}, err
+		}
 	}
 	c, err := s.q.UpdateCategory(ctx, findb.UpdateCategoryParams{
 		ID: id, UserID: p.UserID, Name: in.Name, Icon: in.Icon, Color: in.Color, SortOrder: in.SortOrder, Archived: in.Archived,
@@ -174,4 +177,45 @@ func (s *Service) UpdateCategory(ctx context.Context, p platform.Principal, id u
 		return Category{}, err
 	}
 	return toCategory(c), nil
+}
+
+func (s *Service) noActiveChildren(ctx context.Context, p platform.Principal, id uuid.UUID) error {
+	n, err := s.q.CountActiveChildren(ctx, findb.CountActiveChildrenParams{ParentID: &id, UserID: p.UserID})
+	if err != nil {
+		return err
+	}
+	if n > 0 {
+		return httpx.Conflict("Grup ini masih punya sub-kategori. Hapus atau arsipkan sub-kategorinya dulu")
+	}
+	return nil
+}
+
+// DeleteCategory removes a category nothing points at. One that transactions, budgets, bills or
+// rules still use is archived instead, so history keeps its label; archived reports which happened.
+func (s *Service) DeleteCategory(ctx context.Context, p platform.Principal, id uuid.UUID) (archived bool, err error) {
+	cur, err := s.q.GetCategory(ctx, findb.GetCategoryParams{ID: id, UserID: p.UserID})
+	if dbx.IsNotFound(err) {
+		return false, httpx.NotFound("Kategori")
+	}
+	if err != nil {
+		return false, err
+	}
+	if cur.SystemKey != nil {
+		return false, httpx.Conflict("Kategori sistem tidak bisa dihapus")
+	}
+	if err := s.noActiveChildren(ctx, p, id); err != nil {
+		return false, err
+	}
+	_, err = s.q.DeleteCategory(ctx, findb.DeleteCategoryParams{ID: id, UserID: p.UserID})
+	if err == nil {
+		return false, nil
+	}
+	if !dbx.IsForeignKeyViolation(err) {
+		return false, err
+	}
+	yes := true
+	if _, err := s.q.UpdateCategory(ctx, findb.UpdateCategoryParams{ID: id, UserID: p.UserID, Archived: &yes}); err != nil {
+		return false, err
+	}
+	return true, nil
 }

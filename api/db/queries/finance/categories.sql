@@ -38,3 +38,10 @@ WHERE c.user_id = $1 AND c.archived_at IS NULL AND c.kind = 'expense'
 GROUP BY c.id
 ORDER BY count(*) DESC, c.sort_order
 LIMIT $2;
+
+-- name: DeleteCategory :execrows
+DELETE FROM finance.categories WHERE id = $1 AND user_id = $2;
+
+-- name: CountActiveChildren :one
+SELECT count(*) FROM finance.categories
+WHERE parent_id = $1 AND user_id = $2 AND archived_at IS NULL;

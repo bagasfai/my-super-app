@@ -39,6 +39,7 @@ func (s *Service) Routes(r chi.Router) {
 	r.Method(http.MethodGet, "/categories/top", h(s.handleTopCategories))
 	r.Method(http.MethodPost, "/categories", h(s.handleCreateCategory))
 	r.Method(http.MethodPatch, "/categories/{id}", h(s.handleUpdateCategory))
+	r.Method(http.MethodDelete, "/categories/{id}", h(s.handleDeleteCategory))
 
 	r.Method(http.MethodGet, "/transactions", h(s.handleListTransactions))
 	r.Method(http.MethodPost, "/transactions", s.idempotent(s.handleCreateTransaction))
@@ -321,6 +322,19 @@ func (s *Service) handleCreateCategory(w http.ResponseWriter, r *http.Request) e
 		return err
 	}
 	httpx.JSON(w, http.StatusCreated, c)
+	return nil
+}
+
+func (s *Service) handleDeleteCategory(w http.ResponseWriter, r *http.Request) error {
+	id, err := idParam(r)
+	if err != nil {
+		return err
+	}
+	archived, err := s.DeleteCategory(r.Context(), platform.MustPrincipal(r.Context()), id)
+	if err != nil {
+		return err
+	}
+	httpx.JSON(w, http.StatusOK, map[string]any{"archived": archived})
 	return nil
 }
 
