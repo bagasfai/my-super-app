@@ -5,6 +5,7 @@ import { api, ApiError } from "@/lib/api";
 import type { Budget, BudgetLine, BudgetPlan, Category, Tag } from "@/lib/types";
 import { num } from "@/lib/format";
 import { Sheet } from "./Sheet";
+import { useT } from "@/lib/i18n";
 
 const firstError = (e: unknown) => (e instanceof ApiError ? Object.values(e.fields)[0] ?? e.message : String(e));
 const digitsOnly = (v: string) => v.replace(/\D/g, "").replace(/^0+/, "").slice(0, 12);
@@ -31,6 +32,7 @@ export function LineSheet({ planId, line, plan, categories, tags, onClose, onSav
   onClose: () => void;
   onSaved: (msg: string) => void;
 }) {
+  const t = useT();
   const [name, setName] = useState(line?.name ?? "");
   const [amount, setAmount] = useState(line ? String(line.amount || "") : "");
   const [routine, setRoutine] = useState(line?.reserve_remaining ?? false);
@@ -62,7 +64,7 @@ export function LineSheet({ planId, line, plan, categories, tags, onClose, onSav
     try {
       if (line) await api(`/finance/budget-lines/${line.id}`, { method: "PATCH", body });
       else await api(`/finance/budget-plans/${planId}/lines`, { method: "POST", body });
-      onSaved(line ? `${name.trim()} disimpan` : `${name.trim()} ditambahkan`);
+      onSaved(line ? t.budget.saved(name.trim()) : t.budget.added(name.trim()));
     } catch (err) {
       setError(firstError(err));
       setBusy(false);
@@ -74,7 +76,7 @@ export function LineSheet({ planId, line, plan, categories, tags, onClose, onSav
     setBusy(true);
     try {
       await api(`/finance/budget-lines/${line.id}`, { method: "DELETE" });
-      onSaved(`${line.name} dihapus`);
+      onSaved(t.budget.deleted(line.name));
     } catch (err) {
       setError(firstError(err));
       setBusy(false);
@@ -85,27 +87,27 @@ export function LineSheet({ planId, line, plan, categories, tags, onClose, onSav
     const owner = takenBy.get(id);
     return (
       <button type="button" key={id} className="chip" aria-pressed={on} disabled={!!owner} onClick={onClick}
-        title={owner ? `Sudah di ${owner}` : undefined}
+        title={owner ? t.budget.alreadyIn(owner) : undefined}
         style={{ background: on ? `var(--${color})` : "var(--field)", opacity: owner ? 0.45 : 1 }}>
-        {label}{owner && owner !== label ? ` (di ${owner})` : ""}
+        {label}{owner && owner !== label ? t.budget.inOwner(owner) : ""}
       </button>
     );
   };
 
   return (
-    <Sheet title={line ? line.name : "Tambah baris anggaran"} onClose={onClose}>
+    <Sheet title={line ? line.name : t.budget.newLine} onClose={onClose}>
       <form onSubmit={save} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-        <label className="field-label">Nama
-          <input className="field" value={name} onChange={(e) => setName(e.target.value)} placeholder="Makan, Bensin, Jajan & date…" required maxLength={40} />
+        <label className="field-label">{t.budget.name}
+          <input className="field" value={name} onChange={(e) => setName(e.target.value)} placeholder={t.budget.namePh} required maxLength={40} />
         </label>
-        <label className="field-label">Jatah per periode (Rp)
+        <label className="field-label">{t.budget.allowance}
           <input className="field tn" inputMode="numeric" value={amount ? num(parseInt(amount, 10)) : ""} onChange={(e) => setAmount(digitsOnly(e.target.value))} placeholder="0" />
         </label>
 
-        <div className="field-label" role="group" aria-label="Kategori">Kategori yang masuk ke sini
+        <div className="field-label" role="group" aria-label={t.budget.catsGroup}>{t.budget.catsLabel}
           <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
             {expense.flatMap((c) => [
-              chip(c.id, c.children?.length ? `${c.name} (semua)` : c.name, cats.includes(c.id), () => toggle(cats, setCats, c.id), c.color ?? "ube"),
+              chip(c.id, c.children?.length ? t.budget.all(c.name) : c.name, cats.includes(c.id), () => toggle(cats, setCats, c.id), c.color ?? "ube"),
               ...(c.children ?? []).filter((ch) => !ch.archived && (!ch.system_key || ch.system_key === "admin_fee"))
                 .map((ch) => chip(ch.id, `${c.name} › ${ch.name}`, cats.includes(ch.id), () => toggle(cats, setCats, ch.id), ch.color ?? c.color ?? "ube")),
             ])}
@@ -113,32 +115,32 @@ export function LineSheet({ planId, line, plan, categories, tags, onClose, onSav
         </div>
 
         {tags.length > 0 && (
-          <div className="field-label" role="group" aria-label="Tag">Tag (menang dari kategori)
+          <div className="field-label" role="group" aria-label="Tag">{t.budget.tagsLabel}
             <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-              {tags.map((t) => chip(t.id, `#${t.name}`, tagIds.includes(t.id), () => toggle(tagIds, setTagIds, t.id), t.color ?? "sky"))}
+              {tags.map((tg) => chip(tg.id, `#${tg.name}`, tagIds.includes(tg.id), () => toggle(tagIds, setTagIds, tg.id), tg.color ?? "sky"))}
             </div>
           </div>
         )}
 
         <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-          <Toggle on={routine} onChange={setRoutine} label="Rutin"
-            hint="Sisanya dipesan dari saldo, jadi Aman dipakai hari ini ikut turun. Cocok untuk bensin dan laundry." />
-          <Toggle on={rollover} onChange={setRollover} label="Bawa sisa ke periode berikutnya"
-            hint="Sisa atau kelebihan periode lalu ikut dihitung di jatah periode ini." />
+          <Toggle on={routine} onChange={setRoutine} label={t.budget.routineLabel}
+            hint={t.budget.routineHint} />
+          <Toggle on={rollover} onChange={setRollover} label={t.budget.rollover}
+            hint={t.budget.rolloverHint} />
         </div>
 
         {error && <div className="field-error" role="alert">{error}</div>}
-        <button className="primary-btn" type="submit" disabled={busy || !name.trim()}>{busy ? "Menyimpan" : line ? "Simpan" : "Tambah baris"}</button>
+        <button className="primary-btn" type="submit" disabled={busy || !name.trim()}>{busy ? t.common.saving : line ? t.common.save : t.budget.addLine}</button>
 
         {line && (
           confirmDelete ? (
             <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-              <span style={{ flex: 1, fontSize: 14 }}>Hapus {line.name} dari rencana ini? Transaksinya tetap ada.</span>
-              <button type="button" className="chip" onClick={() => setConfirmDelete(false)}>Batal</button>
-              <button type="button" className="chip" style={{ background: "var(--rose)", color: "var(--on-pastel)" }} onClick={remove} disabled={busy}>Hapus</button>
+              <span style={{ flex: 1, fontSize: 14 }}>{t.budget.confirmDelete(line.name)}</span>
+              <button type="button" className="chip" onClick={() => setConfirmDelete(false)}>{t.common.cancel}</button>
+              <button type="button" className="chip" style={{ background: "var(--rose)", color: "var(--on-pastel)" }} onClick={remove} disabled={busy}>{t.common.delete}</button>
             </div>
           ) : (
-            <button type="button" className="link-btn" style={{ alignSelf: "center", color: "var(--out-ink)" }} onClick={() => setConfirmDelete(true)}>Hapus baris</button>
+            <button type="button" className="link-btn" style={{ alignSelf: "center", color: "var(--out-ink)" }} onClick={() => setConfirmDelete(true)}>{t.budget.deleteLine}</button>
           )
         )}
       </form>
@@ -148,8 +150,9 @@ export function LineSheet({ planId, line, plan, categories, tags, onClose, onSav
 
 /** "Atur": pick the plan this period uses, make one the default, or start a new plan. */
 export function PlanSheet({ budget, onClose, onSaved }: { budget: Budget; onClose: () => void; onSaved: (msg: string) => void }) {
+  const t = useT();
   const [creating, setCreating] = useState(budget.plans.length === 0);
-  const [name, setName] = useState(budget.plans.length === 0 ? "Normal" : "");
+  const [name, setName] = useState(budget.plans.length === 0 ? t.budget.defaultName : "");
   const [copy, setCopy] = useState(budget.plan != null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -167,9 +170,9 @@ export function PlanSheet({ budget, onClose, onSaved }: { budget: Budget; onClos
   };
 
   const pickPlan = (p: BudgetPlan) =>
-    run(() => api(`/finance/periods/${budget.period_id}`, { method: "PATCH", body: { plan_id: p.id } }), `Periode ini pakai ${p.name}`);
+    run(() => api(`/finance/periods/${budget.period_id}`, { method: "PATCH", body: { plan_id: p.id } }), t.budget.periodUses(p.name));
   const makeDefault = (p: BudgetPlan) =>
-    run(() => api(`/finance/budget-plans/${p.id}`, { method: "PATCH", body: { is_default: true } }), `${p.name} jadi rencana default`);
+    run(() => api(`/finance/budget-plans/${p.id}`, { method: "PATCH", body: { is_default: true } }), t.budget.nowDefault(p.name));
   const create = (e: React.FormEvent) => {
     e.preventDefault();
     run(async () => {
@@ -177,13 +180,13 @@ export function PlanSheet({ budget, onClose, onSaved }: { budget: Budget; onClos
         method: "POST", body: { name, copy_from: copy && budget.plan ? budget.plan.id : null },
       });
       if (budget.plan) await api(`/finance/periods/${budget.period_id}`, { method: "PATCH", body: { plan_id: p.id } });
-    }, `Rencana ${name.trim()} dibuat`);
+    }, t.budget.planMade(name.trim()));
   };
 
   return (
-    <Sheet title="Rencana anggaran" onClose={onClose}>
+    <Sheet title={t.budget.plansTitle} onClose={onClose}>
       {budget.plans.length > 0 && (
-        <div role="radiogroup" aria-label="Rencana untuk periode ini" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+        <div role="radiogroup" aria-label={t.budget.planForPeriod} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
           {budget.plans.map((p) => {
             const active = budget.plan?.id === p.id;
             return (
@@ -192,36 +195,36 @@ export function PlanSheet({ budget, onClose, onSaved }: { budget: Budget; onClos
                   <span className="plan-dot" aria-hidden="true" />
                   <span style={{ flex: 1, minWidth: 0 }}>
                     <span className="plan-name">{p.name}</span>
-                    <span className="plan-sub tn">{p.lines.length} baris, jatah {num(p.total)}</span>
+                    <span className="plan-sub tn">{t.budget.linesAllowance(p.lines.length, num(p.total))}</span>
                   </span>
                 </button>
                 {p.is_default
-                  ? <span className="plan-tag">Default</span>
-                  : <button type="button" className="link-btn plan-tag" disabled={busy} onClick={() => makeDefault(p)}>Jadikan default</button>}
+                  ? <span className="plan-tag">{t.budget.default}</span>
+                  : <button type="button" className="link-btn plan-tag" disabled={busy} onClick={() => makeDefault(p)}>{t.budget.makeDefault}</button>}
               </div>
             );
           })}
           <p style={{ margin: "4px 2px 0", fontSize: 13, color: "var(--muted)", lineHeight: 1.45 }}>
-            Pilihan di atas hanya untuk periode ini. Periode baru memakai rencana default.
+            {t.budget.onlyThisPeriod}
           </p>
         </div>
       )}
 
       {creating ? (
         <form onSubmit={create} style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: budget.plans.length ? 8 : 0 }}>
-          <label className="field-label">Nama rencana baru
-            <input className="field" value={name} onChange={(e) => setName(e.target.value)} placeholder="Survival, Normal, Lebaran…" required maxLength={40} autoFocus />
+          <label className="field-label">{t.budget.newPlanName}
+            <input className="field" value={name} onChange={(e) => setName(e.target.value)} placeholder={t.budget.newPlanPh} required maxLength={40} autoFocus />
           </label>
           {budget.plan && (
-            <Toggle on={copy} onChange={setCopy} label={`Salin baris dari ${budget.plan.name}`} hint="Tinggal ubah jatahnya, kategori sudah terisi." />
+            <Toggle on={copy} onChange={setCopy} label={t.budget.copyFrom(budget.plan.name)} hint={t.budget.copyHint} />
           )}
           {error && <div className="field-error" role="alert">{error}</div>}
-          <button className="primary-btn" type="submit" disabled={busy || !name.trim()}>{busy ? "Menyimpan" : "Buat rencana"}</button>
+          <button className="primary-btn" type="submit" disabled={busy || !name.trim()}>{busy ? t.common.saving : t.budget.makePlan}</button>
         </form>
       ) : (
         <>
           {error && <div className="field-error" role="alert">{error}</div>}
-          <button type="button" className="ghost-btn" style={{ alignSelf: "center", marginTop: 4 }} onClick={() => setCreating(true)}>Buat rencana baru</button>
+          <button type="button" className="ghost-btn" style={{ alignSelf: "center", marginTop: 4 }} onClick={() => setCreating(true)}>{t.budget.newPlan}</button>
         </>
       )}
     </Sheet>

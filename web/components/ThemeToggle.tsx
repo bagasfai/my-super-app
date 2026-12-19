@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { Moon, Sun } from "./Icons";
+import { useT } from "@/lib/i18n";
 
 function subscribe(cb: () => void) {
   const obs = new MutationObserver(cb);
@@ -12,6 +13,7 @@ function subscribe(cb: () => void) {
 const read = () => document.documentElement.dataset.theme === "dark";
 
 export function ThemeToggle() {
+  const t = useT();
   const dark = useSyncExternalStore(subscribe, read, () => false);
   const toggle = () => {
     const next = dark ? "light" : "dark";
@@ -19,7 +21,7 @@ export function ThemeToggle() {
     localStorage.setItem("theme", next);
   };
   return (
-    <button className="icon-btn" onClick={toggle} aria-label={dark ? "Ganti ke mode terang" : "Ganti ke mode gelap"}>
+    <button className="icon-btn" onClick={toggle} aria-label={dark ? t.common.toLight : t.common.toDark}>
       {dark ? <Sun /> : <Moon />}
     </button>
   );

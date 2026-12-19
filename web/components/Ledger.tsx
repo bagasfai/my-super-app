@@ -4,6 +4,7 @@ import type { Txn } from "@/lib/types";
 import type { OutboxItem } from "@/lib/outbox";
 import { clockTime, dayLabel, num, signed } from "@/lib/format";
 import { Badge } from "./CategoryBadge";
+import { tr, useT } from "@/lib/i18n";
 
 const kindIcon: Record<string, string> = { transfer: "transfer", opening: "opening", adjustment: "adjust" };
 
@@ -13,14 +14,15 @@ function iconFor(t: Txn, icons: Map<string, string>) {
 
 function title(t: Txn) {
   if (t.note) return t.note;
-  if (t.kind === "transfer") return "Transfer";
-  if (t.kind === "opening") return "Saldo awal";
-  if (t.splits && t.splits.length > 1) return `${t.splits[0].category_name} + ${t.splits.length - 1} lainnya`;
-  return t.category_name ?? "Tanpa kategori";
+  const L = tr().ledger;
+  if (t.kind === "transfer") return L.transfer;
+  if (t.kind === "opening") return L.opening;
+  if (t.splits && t.splits.length > 1) return L.more(t.splits[0].category_name ?? "", t.splits.length - 1);
+  return t.category_name ?? L.noCategory;
 }
 
 function sub(t: Txn) {
-  if (t.kind === "transfer") return `${t.from_account_name ?? "?"} ke ${t.account_name}`;
+  if (t.kind === "transfer") return tr().ledger.to(t.from_account_name ?? "?", t.account_name);
   return t.account_name;
 }
 
@@ -54,6 +56,7 @@ export function Ledger({ txns, pending = [], today, icons, onOpen, onOpenPending
   onOpen: (t: Txn) => void;
   onOpenPending?: () => void;
 }) {
+  const L = useT().ledger;
   const days = groupDays(txns, pending);
   return (
     <>
@@ -75,7 +78,7 @@ export function Ledger({ txns, pending = [], today, icons, onOpen, onOpenPending
                     <div className="row-sub">
                       {p.account_name}
                       <span className={p.status === "failed" ? "row-wait is-failed" : "row-wait"}>
-                        {p.status === "failed" ? "gagal terkirim" : "belum terkirim"}
+                        {p.status === "failed" ? L.failed : L.waiting}
                       </span>
                     </div>
                   </div>
@@ -96,8 +99,8 @@ export function Ledger({ txns, pending = [], today, icons, onOpen, onOpenPending
                       <div className="row-title">{title(t)}</div>
                       <div className="row-sub">
                         {sub(t)}
-                        {t.splits && t.splits.length > 1 ? <span className="row-parts">{t.splits.length} kategori</span> : null}
-                        {t.installment_count ? <span className="row-split">cicilan {t.installment_count}x</span> : null}
+                        {t.splits && t.splits.length > 1 ? <span className="row-parts">{L.parts(t.splits.length)}</span> : null}
+                        {t.installment_count ? <span className="row-split">{L.instalment(t.installment_count)}</span> : null}
                         {t.event_name && <span className="row-event">{t.event_name}</span>}
                         {t.tags.map((g) => <span key={g} style={{ marginLeft: 6, color: "var(--link)", fontWeight: 700 }}>#{g}</span>)}
                       </div>

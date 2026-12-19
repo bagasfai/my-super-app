@@ -1,0 +1,36 @@
+import { pair } from "../pair";
+
+export const common = pair(
+  {
+    save: "Save", saving: "Saving", cancel: "Cancel", delete: "Delete", add: "Add", close: "Close", closeForm: "Close form",
+    retry: "Try again", loading: "Loading", wait: "One moment…", details: "Details", edit: "Edit", back: "Back",
+    offline: "Can't reach the server. Check your connection, then try again.",
+    serverError: "The server had a problem. Try again in a moment.",
+    mainMenu: "Main menu",
+    nav: { home: "Home", budget: "Budget", wallet: "Wallet", bills: "Bills", savings: "Savings", reports: "Reports" },
+    toLight: "Switch to light mode", toDark: "Switch to dark mode",
+    income: "Income", expense: "Expense", incomeLower: "income", expenseLower: "expense",
+    prevPeriod: "Previous period", nextPeriod: "Next period", thisPeriod: "This period", paydayPeriod: "Pay period",
+    backToThisPeriod: "Back to this period",
+    prevMonth: "Previous month", nextMonth: "Next month",
+    weekdaysMon: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+    amount: "Amount", deleteDigit: "Delete one digit", clearAll: "Clear all",
+    colors: { rose: "Pink", gula: "Peach", sky: "Mint", pandan: "Teal", ube: "Purple" } as Record<string, string>,
+  },
+  {
+    save: "Simpan", saving: "Menyimpan", cancel: "Batal", delete: "Hapus", add: "Tambah", close: "Tutup", closeForm: "Tutup form",
+    retry: "Coba lagi", loading: "Memuat", wait: "Sebentar…", details: "Rincian", edit: "Ubah", back: "Kembali",
+    offline: "Tidak tersambung ke server. Cek koneksi, lalu coba lagi.",
+    serverError: "Server bermasalah. Coba lagi sebentar.",
+    mainMenu: "Menu utama",
+    nav: { home: "Transaksi", budget: "Anggaran", wallet: "Wallet", bills: "Tagihan", savings: "Tabungan", reports: "Laporan" },
+    toLight: "Ganti ke mode terang", toDark: "Ganti ke mode gelap",
+    income: "Pemasukan", expense: "Pengeluaran", incomeLower: "pemasukan", expenseLower: "pengeluaran",
+    prevPeriod: "Periode sebelumnya", nextPeriod: "Periode berikutnya", thisPeriod: "Periode ini", paydayPeriod: "Periode gajian",
+    backToThisPeriod: "Kembali ke periode ini",
+    prevMonth: "Bulan sebelumnya", nextMonth: "Bulan berikutnya",
+    weekdaysMon: ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"],
+    amount: "Nominal", deleteDigit: "Hapus satu angka", clearAll: "Hapus semua",
+    colors: { rose: "Merah muda", gula: "Peach", sky: "Hijau muda", pandan: "Tosca", ube: "Ungu" } as Record<string, string>,
+  },
+);

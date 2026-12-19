@@ -1,0 +1,20 @@
+import { auth, lang } from "./s/auth";
+import { bills } from "./s/bills";
+import { budget } from "./s/budget";
+import { category } from "./s/category";
+import { common } from "./s/common";
+import { icons } from "./s/icons";
+import { data } from "./s/data";
+import { entry } from "./s/entry";
+import { reports } from "./s/reports";
+import { qs } from "./s/quicksheets";
+import { fire } from "./s/retirement";
+import { settings } from "./s/settings";
+import { eventsheet, goalsheet, savings } from "./s/savings";
+import { filters } from "./s/filters";
+import { home } from "./s/home";
+import { wallet } from "./s/wallet";
+import { ledger, libb, libi, libm, libq, libs } from "./s/libtext";
+import { install, quick, safe, sync } from "./s/shell";
+
+export const all = { common, auth, lang, sync, install, quick, safe, home, libq, libb, libs, libi, libm, ledger, entry, wallet, budget, bills, savings, goalsheet, eventsheet, reports, fire, settings, category, icons, data, qs, filters };

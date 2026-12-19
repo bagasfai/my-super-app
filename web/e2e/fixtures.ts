@@ -2,10 +2,19 @@ import { test as base, expect, type Page } from "@playwright/test";
 
 type AccountSeed = { name: string; kind: string; opening_balance: number; credit_limit?: number };
 
-export async function signUp(page: Page) {
+export type Lang = "en" | "id";
+
+export async function useLanguage(page: Page, lang: Lang, baseURL: string) {
+  await page.context().addCookies([{ name: "lang", value: lang, url: baseURL }]);
+  await page.addInitScript((l) => {
+    if (!localStorage.getItem("lang")) localStorage.setItem("lang", l);
+  }, lang);
+}
+
+export async function signUp(page: Page, language: Lang = "id") {
   const email = `e2e-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.com`;
   const res = await page.request.post("/api/v1/auth/register", {
-    data: { email, password: "rahasia123", display_name: "Tester", timezone: "Asia/Jakarta" },
+    data: { email, password: "rahasia123", display_name: "Tester", timezone: "Asia/Jakarta", language },
   });
   expect(res.ok(), await res.text()).toBeTruthy();
   return email;
@@ -33,10 +42,13 @@ export async function saveSheet(page: Page) {
   await expect(page.getByRole("dialog")).toHaveCount(0);
 }
 
-export const test = base.extend<{ user: string }>({
+// Most specs read the Indonesian copy; an English spec sets test.use({ lang: "en" }).
+export const test = base.extend<{ lang: Lang; user: string }>({
+  lang: ["id", { option: true }],
   user: [
-    async ({ page }, use) => {
-      await use(await signUp(page));
+    async ({ page, lang, baseURL }, use) => {
+      await useLanguage(page, lang, baseURL!);
+      await use(await signUp(page, lang));
     },
     { auto: true },
   ],

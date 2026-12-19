@@ -23,7 +23,7 @@ test("split one receipt across two categories, then edit the parts", async ({ pa
   await expect(row).toContainText("2 kategori");
   await expect(row).toContainText("−350.000");
 
-  await page.goto("/laporan");
+  await page.goto("/reports");
   await expect(main.locator(".cat-row", { hasText: "Belanja" })).toContainText("250.000");
   await expect(main.locator(".cat-row", { hasText: "Transport" })).toContainText("100.000");
 
@@ -34,7 +34,7 @@ test("split one receipt across two categories, then edit the parts", async ({ pa
   await expect(parts.getByLabel("Sisa untuk bagian 2")).toHaveText("150.000");
   await saveSheet(page);
 
-  await page.goto("/laporan");
+  await page.goto("/reports");
   await expect(main.locator(".cat-row", { hasText: "Transport" })).toContainText("150.000");
 
   await page.goto("/");

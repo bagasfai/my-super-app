@@ -9,12 +9,12 @@ import { goalBar, goalPlan } from "@/lib/savings";
 import { swatch } from "./CategoryBadge";
 import { Sheet } from "./Sheet";
 import { Close } from "./Icons";
+import { useT } from "@/lib/i18n";
 
 const firstError = (e: unknown) => (e instanceof ApiError ? Object.values(e.fields)[0] ?? e.message : String(e));
 const digitsOnly = (v: string) => v.replace(/\D/g, "").replace(/^0+/, "").slice(0, 12);
 const toInt = (v: string) => parseInt(v || "0", 10);
 const COLORS = ["ube", "sky", "pandan", "gula", "rose"] as const;
-const COLOR_NAMES: Record<string, string> = { ube: "Ungu", sky: "Biru", pandan: "Hijau", gula: "Kuning", rose: "Merah muda" };
 
 function MoneyField({ label, value, onChange, placeholder = "0", hint }: {
   label: string; value: string; onChange: (v: string) => void; placeholder?: string; hint?: React.ReactNode;
@@ -30,10 +30,11 @@ function MoneyField({ label, value, onChange, placeholder = "0", hint }: {
 
 /** The lapis bar: saved in the goal's colour, this period's due part hatched, the rest of the target empty. */
 export function GoalBar({ g, height = 14 }: { g: Goal; height?: number }) {
+  const t = useT();
   const { saved, due } = goalBar(g);
   return (
     <div className="gbar" style={{ height, ["--g" as string]: swatch(g.color) }} role="img"
-      aria-label={`Terkumpul ${Math.round(saved)} persen${due > 0 ? `, ${Math.round(due)} persen lagi direncanakan periode ini` : ""}`}>
+      aria-label={t.goalsheet.savedAria(Math.round(saved), Math.round(due))}>
       {saved > 0 && <span className="gbar-saved" style={{ width: `${saved}%` }} />}
       {due > 0 && <span className="gbar-due" style={{ width: `${due}%` }} />}
       <span className="gbar-rest" />
@@ -48,6 +49,7 @@ export function GoalFormSheet({ editing, accounts, onClose, onSaved }: {
   onClose: () => void;
   onSaved: (msg: string) => void;
 }) {
+  const t = useT();
   const holders = accounts.filter((a) => !a.archived && !a.is_liability).sort((a, b) => Number(b.kind === "savings") - Number(a.kind === "savings"));
   const [name, setName] = useState(editing?.name ?? "");
   const [color, setColor] = useState<string>(editing?.color ?? "ube");
@@ -70,10 +72,10 @@ export function GoalFormSheet({ editing, accounts, onClose, onSaved }: {
     try {
       if (editing) {
         await api(`/finance/goals/${editing.id}`, { method: "PATCH", body });
-        onSaved(archived ? `${editing.name} diarsipkan` : archived === false ? `${editing.name} dipakai lagi` : "Tabungan disimpan");
+        onSaved(archived ? t.goalsheet.archivedT(editing.name) : archived === false ? t.goalsheet.restored(editing.name) : t.goalsheet.saved);
       } else {
         await api("/finance/goals", { method: "POST", body });
-        onSaved(`Tabungan ${name.trim()} dibuat`);
+        onSaved(t.goalsheet.created(name.trim()));
       }
     } catch (e) {
       setError(firstError(e));
@@ -83,56 +85,56 @@ export function GoalFormSheet({ editing, accounts, onClose, onSaved }: {
 
   const acc = holders.find((a) => a.id === accId);
   return (
-    <Sheet title={editing ? "Ubah tabungan" : "Tabungan baru"} onClose={onClose}>
-      <label className="field-label">Untuk apa
-        <input className="field" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} placeholder="Dana darurat, Laptop, Nikah…" />
+    <Sheet title={editing ? t.goalsheet.edit : t.goalsheet.new} onClose={onClose}>
+      <label className="field-label">{t.goalsheet.forWhat}
+        <input className="field" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} placeholder={t.goalsheet.forWhatPh} />
       </label>
-      <div className="field-label" role="radiogroup" aria-label="Warna">Warna
+      <div className="field-label" role="radiogroup" aria-label={t.goalsheet.color}>{t.goalsheet.color}
         <div className="swatches">
           {COLORS.map((c) => (
-            <button key={c} type="button" role="radio" aria-checked={color === c} aria-label={COLOR_NAMES[c]}
+            <button key={c} type="button" role="radio" aria-checked={color === c} aria-label={t.common.colors[c]}
               style={{ background: swatch(c) }} onClick={() => setColor(c)} />
           ))}
         </div>
       </div>
-      <MoneyField label="Target (Rp)" value={target} onChange={setTarget} />
-      <label className="field-label">Disimpan di
+      <MoneyField label={t.goalsheet.target} value={target} onChange={setTarget} />
+      <label className="field-label">{t.goalsheet.keptIn}
         <select className="field" value={accId} onChange={(e) => setAccId(e.target.value)} disabled={!!editing && editing.saved !== 0}>
-          <option value="">Pilih akun</option>
-          {holders.map((a) => <option key={a.id} value={a.id}>{a.name} (saldo {num(a.balance)})</option>)}
+          <option value="">{t.goalsheet.pickAccount}</option>
+          {holders.map((a) => <option key={a.id} value={a.id}>{t.goalsheet.balanceOf(a.name, num(a.balance))}</option>)}
         </select>
-        {editing && editing.saved !== 0 && <span className="field-hint">Akun tidak bisa diganti selama masih ada dananya.</span>}
+        {editing && editing.saved !== 0 && <span className="field-hint">{t.goalsheet.lockedAcc}</span>}
       </label>
       {!editing && (
-        <MoneyField label="Sudah terkumpul (Rp)" value={saved} onChange={setSaved} placeholder="Kosongkan kalau mulai dari nol"
-          hint={acc ? <span className="field-hint">Diambil dari saldo {acc.name} yang belum dipakai tabungan lain.</span> : undefined} />
+        <MoneyField label={t.goalsheet.already} value={saved} onChange={setSaved} placeholder={t.goalsheet.alreadyPh}
+          hint={acc ? <span className="field-hint">{t.goalsheet.takenFrom(acc.name)}</span> : undefined} />
       )}
-      <label className="field-label">Target tanggal
+      <label className="field-label">{t.goalsheet.targetDate}
         <input className="field" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
       </label>
-      <MoneyField label="Disisihkan tiap gajian (Rp)" value={per} onChange={setPer} placeholder="Opsional"
+      <MoneyField label={t.goalsheet.perPayday} value={per} onChange={setPer} placeholder={t.goalsheet.optional}
         hint={
           editing && editing.suggested_per_period > 0 && editing.suggested_per_period !== toInt(per) ? (
             <button type="button" className="link-btn" style={{ alignSelf: "flex-start" }} onClick={() => setPer(String(editing.suggested_per_period))}>
-              Biar sampai target tepat waktu: Rp{num(editing.suggested_per_period)}
+              {t.goalsheet.onTime(num(editing.suggested_per_period))}
             </button>
-          ) : <span className="field-hint">Ikut dipotong dari Aman dipakai sampai uangnya dipindah.</span>
+          ) : <span className="field-hint">{t.goalsheet.heldBack}</span>
         } />
       {error && <div className="field-error" role="alert">{error}</div>}
       <button className="primary-btn" onClick={() => save()} disabled={busy || !name.trim() || !toInt(target) || !accId}>
-        {editing ? "Simpan" : "Buat tabungan"}
+        {editing ? t.common.save : t.goalsheet.create}
       </button>
       {editing && (
         editing.archived ? (
-          <button className="link-btn" style={{ alignSelf: "center" }} onClick={() => save(false)} disabled={busy}>Pakai lagi</button>
+          <button className="link-btn" style={{ alignSelf: "center" }} onClick={() => save(false)} disabled={busy}>{t.goalsheet.useAgain}</button>
         ) : confirmArchive ? (
           <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-            <span style={{ flex: 1, fontSize: 14 }}>Arsipkan? Dananya tetap tercatat di {editing.account_name}.</span>
-            <button className="chip" onClick={() => setConfirmArchive(false)}>Batal</button>
-            <button className="chip" style={{ background: "var(--rose)", color: "var(--on-pastel)" }} onClick={() => save(true)} disabled={busy}>Arsipkan</button>
+            <span style={{ flex: 1, fontSize: 14 }}>{t.goalsheet.confirmArchive(editing.account_name)}</span>
+            <button className="chip" onClick={() => setConfirmArchive(false)}>{t.common.cancel}</button>
+            <button className="chip" style={{ background: "var(--rose)", color: "var(--on-pastel)" }} onClick={() => save(true)} disabled={busy}>{t.goalsheet.archive}</button>
           </div>
         ) : (
-          <button className="link-btn" style={{ alignSelf: "center", color: "var(--out-ink)" }} onClick={() => setConfirmArchive(true)}>Arsipkan tabungan</button>
+          <button className="link-btn" style={{ alignSelf: "center", color: "var(--out-ink)" }} onClick={() => setConfirmArchive(true)}>{t.goalsheet.archiveGoal}</button>
         )
       )}
     </Sheet>
@@ -147,6 +149,7 @@ export function GoalSheet({ goal, accounts, onClose, onSaved, onEdit }: {
   onSaved: (msg: string) => void;
   onEdit: () => void;
 }) {
+  const t = useT();
   const [dir, setDir] = useState<"in" | "out">("in");
   const [amount, setAmount] = useState(goal.due_this_period > 0 ? String(goal.due_this_period) : "");
   const others = accounts.filter((a) => !a.archived && !a.is_liability && a.id !== goal.account_id);
@@ -173,7 +176,7 @@ export function GoalSheet({ goal, accounts, onClose, onSaved, onEdit }: {
       await api(`/finance/goals/${goal.id}/allocations`, {
         method: "POST", body: { direction: dir, amount: toInt(amount), account_id: accId || null },
       });
-      onSaved(dir === "in" ? `Rp${num(toInt(amount))} disisihkan ke ${goal.name}` : `Rp${num(toInt(amount))} diambil dari ${goal.name}`);
+      onSaved(dir === "in" ? t.goalsheet.putIn(num(toInt(amount)), goal.name) : t.goalsheet.takeOut(num(toInt(amount)), goal.name));
     } catch (e) {
       setError(firstError(e));
       setBusy(false);
@@ -184,41 +187,41 @@ export function GoalSheet({ goal, accounts, onClose, onSaved, onEdit }: {
     setBusy(true);
     try {
       await api(`/finance/goals/${goal.id}/allocations/${a.id}`, { method: "DELETE" });
-      onSaved(a.amount > 0 ? "Penyisihan dibatalkan" : "Pengambilan dibatalkan");
+      onSaved(a.amount > 0 ? t.goalsheet.undoIn : t.goalsheet.undoOut);
     } catch (e) {
       setError(firstError(e));
       setBusy(false);
     }
   };
 
-  const verb = dir === "in" ? "Sisihkan" : "Ambil";
+  const verb = dir === "in" ? t.goalsheet.setAside : t.goalsheet.take;
   return (
     <Sheet title={goal.name} onClose={onClose}>
       <div>
         <div className="disp tn" style={{ display: "flex", alignItems: "baseline", gap: 6, letterSpacing: "-0.03em" }}>
           <span style={{ fontSize: 34, fontWeight: 800, color: goal.saved < 0 ? "var(--out-ink)" : undefined }}>{goal.saved < 0 ? "−" : ""}{num(goal.saved)}</span>
-          <span style={{ fontSize: 15, fontWeight: 700, color: "var(--muted)" }}>dari {num(goal.target_amount)}</span>
+          <span style={{ fontSize: 15, fontWeight: 700, color: "var(--muted)" }}>{t.goalsheet.of(num(goal.target_amount))}</span>
         </div>
         <div style={{ marginTop: 10 }}><GoalBar g={goal} /></div>
-        <p className="field-hint" style={{ marginTop: 8 }}>{goalPlan(goal)}. Disimpan di {goal.account_name}.</p>
+        <p className="field-hint" style={{ marginTop: 8 }}>{t.goalsheet.keptAt(goalPlan(goal), goal.account_name)}</p>
       </div>
 
       {!goal.archived && (
         <>
-          <div className="kind-tabs" role="radiogroup" aria-label="Arah">
-            <button type="button" role="radio" aria-checked={dir === "in"} onClick={() => switchDir("in")}>Sisihkan</button>
-            <button type="button" role="radio" aria-checked={dir === "out"} onClick={() => switchDir("out")}>Ambil</button>
+          <div className="kind-tabs" role="radiogroup" aria-label={t.goalsheet.direction}>
+            <button type="button" role="radio" aria-checked={dir === "in"} onClick={() => switchDir("in")}>{t.goalsheet.setAside}</button>
+            <button type="button" role="radio" aria-checked={dir === "out"} onClick={() => switchDir("out")}>{t.goalsheet.take}</button>
           </div>
-          <MoneyField label="Nominal (Rp)" value={amount} onChange={setAmount} />
-          <label className="field-label">{dir === "in" ? "Uangnya dari" : "Uangnya ke"}
+          <MoneyField label={t.goalsheet.amount} value={amount} onChange={setAmount} />
+          <label className="field-label">{dir === "in" ? t.goalsheet.moneyFrom : t.goalsheet.moneyTo}
             <select className="field" value={accId} onChange={(e) => setAccId(e.target.value)}>
-              {others.map((a) => <option key={a.id} value={a.id}>{dir === "in" ? "Pindahkan dari" : "Pindahkan ke"} {a.name}</option>)}
-              <option value="">{dir === "in" ? `Sudah ada di ${goal.account_name}` : `Biarkan di ${goal.account_name}`}</option>
+              {others.map((a) => <option key={a.id} value={a.id}>{dir === "in" ? t.goalsheet.moveFrom(a.name) : t.goalsheet.moveTo(a.name)}</option>)}
+              <option value="">{dir === "in" ? t.goalsheet.alreadyIn(goal.account_name) : t.goalsheet.leaveIn(goal.account_name)}</option>
             </select>
             <span className="field-hint">
               {accId
-                ? `Dicatat sebagai transfer ke ${dir === "in" ? goal.account_name : others.find((a) => a.id === accId)?.name}.`
-                : dir === "in" ? "Tidak ada uang yang pindah, cuma ditandai untuk tabungan ini." : "Uangnya tetap di akun, cuma tidak lagi ditandai untuk tabungan ini."}
+                ? t.goalsheet.asTransfer((dir === "in" ? goal.account_name : others.find((a) => a.id === accId)?.name) ?? "")
+                : dir === "in" ? t.goalsheet.markOnly : t.goalsheet.unmarkOnly}
             </span>
           </label>
           {error && <div className="field-error" role="alert">{error}</div>}
@@ -228,22 +231,22 @@ export function GoalSheet({ goal, accounts, onClose, onSaved, onEdit }: {
         </>
       )}
 
-      <section aria-label="Riwayat">
-        <h3 className="sheet-sub">Riwayat</h3>
-        {hist === null && <p className="field-hint">Memuat…</p>}
-        {hist?.length === 0 && <p className="field-hint">Belum ada.</p>}
+      <section aria-label={t.goalsheet.history}>
+        <h3 className="sheet-sub">{t.goalsheet.history}</h3>
+        {hist === null && <p className="field-hint">{t.goalsheet.loading}</p>}
+        {hist?.length === 0 && <p className="field-hint">{t.goalsheet.none}</p>}
         <ul className="hist">
           {hist?.map((a) => (
             <li key={a.id}>
               <span className="hist-date tn">{shortDate(a.date)}</span>
-              <span className="hist-what">{a.note ?? `${a.amount > 0 ? "Disisihkan" : "Diambil"}${a.moved ? "" : " tanpa transfer"}`}</span>
+              <span className="hist-what">{a.note ?? `${a.amount > 0 ? t.goalsheet.putInH : t.goalsheet.takenH}${a.moved ? "" : t.goalsheet.noTransfer}`}</span>
               <span className="hist-amt tn" data-dir={a.amount > 0 ? "in" : "out"}>{a.amount > 0 ? "+" : "−"}{num(a.amount)}</span>
-              {!a.from_event && <button className="link-btn" onClick={() => undo(a)} disabled={busy} aria-label={`Batalkan ${a.note ?? ""} ${shortDate(a.date)}`}>Batalkan</button>}
+              {!a.from_event && <button className="link-btn" onClick={() => undo(a)} disabled={busy} aria-label={t.goalsheet.undoAria(a.note ?? "", shortDate(a.date))}>{t.goalsheet.undo}</button>}
             </li>
           ))}
         </ul>
       </section>
-      <button className="link-btn" style={{ alignSelf: "center" }} onClick={onEdit}>Ubah tabungan</button>
+      <button className="link-btn" style={{ alignSelf: "center" }} onClick={onEdit}>{t.goalsheet.edit}</button>
     </Sheet>
   );
 }
@@ -263,13 +266,14 @@ export function EventSheet({ editing, today, goals, categories, onClose, onSaved
   onClose: () => void;
   onSaved: (msg: string) => void;
 }) {
+  const t = useT();
   const [form, setForm] = useState(!editing);
   const [name, setName] = useState(editing?.name ?? "");
   const [start, setStart] = useState(editing?.start_date ?? today);
   const [end, setEnd] = useState(editing?.end_date ?? today);
   const [goalId, setGoalId] = useState(editing?.goal_id ?? "");
   const [lines, setLines] = useState<LineDraft[]>(
-    editing ? editing.lines.filter((l) => l.id).map(draft) : [draft({ name: "Transport", amount: 0, category_id: null }), draft({ name: "Makan", amount: 0, category_id: null })],
+    editing ? editing.lines.filter((l) => l.id).map(draft) : t.eventsheet.defaultLines.map((name) => draft({ name, amount: 0, category_id: null })),
   );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -288,10 +292,10 @@ export function EventSheet({ editing, today, goals, categories, onClose, onSaved
     try {
       if (editing) {
         await api(`/finance/events/${editing.id}`, { method: "PATCH", body });
-        onSaved("Acara disimpan");
+        onSaved(t.eventsheet.saved);
       } else {
         await api("/finance/events", { method: "POST", body });
-        onSaved(`Acara ${name.trim()} dibuat`);
+        onSaved(t.eventsheet.created(name.trim()));
       }
     } catch (e) {
       setError(firstError(e));
@@ -304,7 +308,7 @@ export function EventSheet({ editing, today, goals, categories, onClose, onSaved
     setBusy(true);
     try {
       await api(`/finance/events/${editing.id}`, { method: "DELETE" });
-      onSaved(`${editing.name} dihapus`);
+      onSaved(t.eventsheet.deleted(editing.name));
     } catch (e) {
       setError(firstError(e));
       setBusy(false);
@@ -312,16 +316,16 @@ export function EventSheet({ editing, today, goals, categories, onClose, onSaved
   };
 
   return (
-    <Sheet title={editing ? editing.name : "Acara baru"} onClose={onClose}>
+    <Sheet title={editing ? editing.name : t.eventsheet.new} onClose={onClose}>
       {editing && !form && (
         <>
           <div className="disp tn" style={{ display: "flex", alignItems: "baseline", gap: 6, letterSpacing: "-0.03em" }}>
             <span style={{ fontSize: 34, fontWeight: 800, color: editing.spent > editing.budget ? "var(--out-ink)" : undefined }}>{num(editing.spent)}</span>
-            <span style={{ fontSize: 15, fontWeight: 700, color: "var(--muted)" }}>dari {num(editing.budget)}</span>
+            <span style={{ fontSize: 15, fontWeight: 700, color: "var(--muted)" }}>{t.eventsheet.of(num(editing.budget))}</span>
           </div>
           <p className="field-hint">
-            {editing.goal_name ? `Dibayar dari tabungan ${editing.goal_name}, jadi tidak mengurangi Aman dipakai.`
-              : editing.reserved > 0 ? `Rp${num(editing.reserved)} masih disisihkan dari Aman dipakai.` : "Tidak ada lagi yang disisihkan dari Aman dipakai."}
+            {editing.goal_name ? t.eventsheet.fromGoal(editing.goal_name)
+              : editing.reserved > 0 ? t.eventsheet.reserved(num(editing.reserved)) : t.eventsheet.noReserve}
           </p>
           <ul className="ev-lines">
             {editing.lines.map((l) => {
@@ -336,61 +340,61 @@ export function EventSheet({ editing, today, goals, categories, onClose, onSaved
               );
             })}
           </ul>
-          <p className="field-hint">Catat pengeluaran seperti biasa, lalu pilih acara ini di form. Kategorinya menentukan masuk baris yang mana; yang tidak cocok masuk baris tanpa kategori.</p>
-          <button className="ghost-btn" onClick={() => setForm(true)}>Ubah acara</button>
+          <p className="field-hint">{t.eventsheet.howTo}</p>
+          <button className="ghost-btn" onClick={() => setForm(true)}>{t.eventsheet.edit}</button>
         </>
       )}
 
       {form && (
         <>
-          <label className="field-label">Nama acara
-            <input className="field" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} placeholder="Mudik Lebaran, Trip Bandung…" />
+          <label className="field-label">{t.eventsheet.name}
+            <input className="field" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} placeholder={t.eventsheet.namePh} />
           </label>
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-            <label className="field-label">Mulai
+            <label className="field-label">{t.eventsheet.start}
               <input className="field" type="date" value={start} onChange={(e) => { setStart(e.target.value); if (end < e.target.value) setEnd(e.target.value); }} />
             </label>
-            <label className="field-label">Selesai
+            <label className="field-label">{t.eventsheet.end}
               <input className="field" type="date" value={end} min={start} onChange={(e) => setEnd(e.target.value)} />
             </label>
           </div>
-          <label className="field-label">Dananya dari
+          <label className="field-label">{t.eventsheet.fundFrom}
             <select className="field" value={goalId} onChange={(e) => setGoalId(e.target.value)}>
-              <option value="">Uang bulanan (disisihkan dari Aman dipakai)</option>
-              {goals.filter((g) => !g.archived).map((g) => <option key={g.id} value={g.id}>Tabungan {g.name} (Rp{num(g.saved)})</option>)}
+              <option value="">{t.eventsheet.monthly}</option>
+              {goals.filter((g) => !g.archived).map((g) => <option key={g.id} value={g.id}>{t.eventsheet.goal(g.name, num(g.saved))}</option>)}
             </select>
           </label>
-          <div className="field-label">Rincian
+          <div className="field-label">{t.eventsheet.lines}
             <div className="ev-edit">
               {lines.map((l, i) => (
                 <div key={l.key} className="ev-edit-row">
-                  <input className="field" aria-label={`Nama baris ${i + 1}`} value={l.name} maxLength={40} placeholder="Tiket, Oleh-oleh…" onChange={(e) => set(l.key, { name: e.target.value })} />
-                  <input className="field tn" aria-label={`Nominal baris ${i + 1}`} inputMode="numeric" placeholder="0"
+                  <input className="field" aria-label={t.eventsheet.lineName(i + 1)} value={l.name} maxLength={40} placeholder={t.eventsheet.linePh} onChange={(e) => set(l.key, { name: e.target.value })} />
+                  <input className="field tn" aria-label={t.eventsheet.lineAmount(i + 1)} inputMode="numeric" placeholder="0"
                     value={l.amount ? num(toInt(l.amount)) : ""} onChange={(e) => set(l.key, { amount: digitsOnly(e.target.value) })} />
-                  <select className="field" aria-label={`Kategori baris ${i + 1}`} value={l.category_id} onChange={(e) => set(l.key, { category_id: e.target.value })}>
-                    <option value="">Kategori lainnya</option>
+                  <select className="field" aria-label={t.eventsheet.lineCat(i + 1)} value={l.category_id} onChange={(e) => set(l.key, { category_id: e.target.value })}>
+                    <option value="">{t.eventsheet.otherCat}</option>
                     {cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                   </select>
-                  <button type="button" className="sheet-close" aria-label={`Hapus baris ${i + 1}`} onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}><Close /></button>
+                  <button type="button" className="sheet-close" aria-label={t.eventsheet.lineDel(i + 1)} onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}><Close /></button>
                 </div>
               ))}
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <button type="button" className="link-btn" onClick={() => setLines((ls) => [...ls, draft()])}>Tambah baris</button>
-                <span className="tn" style={{ fontSize: 14, fontWeight: 700, color: "var(--ink)" }}>Total Rp{num(total)}</span>
+                <button type="button" className="link-btn" onClick={() => setLines((ls) => [...ls, draft()])}>{t.eventsheet.addLine}</button>
+                <span className="tn" style={{ fontSize: 14, fontWeight: 700, color: "var(--ink)" }}>{t.eventsheet.total(num(total))}</span>
               </div>
             </div>
           </div>
           {error && <div className="field-error" role="alert">{error}</div>}
-          <button className="primary-btn" onClick={save} disabled={busy || !name.trim() || !start}>{editing ? "Simpan" : "Buat acara"}</button>
+          <button className="primary-btn" onClick={save} disabled={busy || !name.trim() || !start}>{editing ? t.common.save : t.eventsheet.create}</button>
           {editing && (
             confirmDelete ? (
               <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                <span style={{ flex: 1, fontSize: 14 }}>Hapus acara ini? Pengeluarannya tetap ada dan kembali ke anggaran biasa.</span>
-                <button className="chip" onClick={() => setConfirmDelete(false)}>Batal</button>
-                <button className="chip" style={{ background: "var(--rose)", color: "var(--on-pastel)" }} onClick={remove} disabled={busy}>Hapus</button>
+                <span style={{ flex: 1, fontSize: 14 }}>{t.eventsheet.confirmDelete}</span>
+                <button className="chip" onClick={() => setConfirmDelete(false)}>{t.common.cancel}</button>
+                <button className="chip" style={{ background: "var(--rose)", color: "var(--on-pastel)" }} onClick={remove} disabled={busy}>{t.common.delete}</button>
               </div>
             ) : (
-              <button className="link-btn" style={{ alignSelf: "center", color: "var(--out-ink)" }} onClick={() => setConfirmDelete(true)}>Hapus acara</button>
+              <button className="link-btn" style={{ alignSelf: "center", color: "var(--out-ink)" }} onClick={() => setConfirmDelete(true)}>{t.eventsheet.deleteEvent}</button>
             )
           )}
         </>

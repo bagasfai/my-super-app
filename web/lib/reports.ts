@@ -1,4 +1,5 @@
-import { num } from "./format";
+import { dec, num } from "./format";
+import { tr } from "@/lib/i18n";
 
 /** A round axis top a bit above the largest value: 1, 2 or 5 times a power of ten. */
 export function niceMax(v: number): number {
@@ -19,13 +20,13 @@ export function linePath(values: number[], days: number, max: number, w: number,
 /** "645.000 lebih banyak dari biasanya" / "lebih sedikit" / "sama". */
 export function versusNormal(actual: number, normal: number): string {
   const d = actual - normal;
-  if (Math.abs(d) < Math.max(1000, normal * 0.03)) return "sama seperti biasanya";
-  return `${num(d)} ${d > 0 ? "lebih banyak" : "lebih sedikit"} dari biasanya`;
+  if (Math.abs(d) < Math.max(1000, normal * 0.03)) return tr().libm.same;
+  return tr().libm.vsUsual(num(d), d > 0);
 }
 
 /** Short tick for a rupiah axis: 1,5 jt / 750 rb. */
 export function shortRp(v: number): string {
-  if (v >= 1_000_000) return `${(v / 1_000_000).toLocaleString("id-ID", { maximumFractionDigits: 1 })} jt`;
-  if (v >= 1_000) return `${Math.round(v / 1_000)} rb`;
+  if (v >= 1_000_000) return tr().libm.million(dec(v / 1_000_000));
+  if (v >= 1_000) return tr().libm.thousand(String(Math.round(v / 1_000)));
   return String(v);
 }

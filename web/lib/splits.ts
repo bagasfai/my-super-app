@@ -1,4 +1,5 @@
 import { num } from "./format";
+import { tr } from "@/lib/i18n";
 
 export const MAX_PARTS = 12;
 
@@ -14,10 +15,10 @@ export function withRemainder(total: number, parts: Part[]): Part[] {
 /** Why the parts can't be saved yet, or null when they can. */
 export function splitProblem(total: number, parts: Part[]): string | null {
   const full = withRemainder(total, parts);
-  if (full.some((p) => !p.catId)) return "Pilih kategori tiap bagian dulu.";
-  if (full.slice(0, -1).some((p) => p.amount <= 0)) return "Isi nominal tiap bagian dulu.";
+  if (full.some((p) => !p.catId)) return tr().libm.pickPartCat;
+  if (full.slice(0, -1).some((p) => p.amount <= 0)) return tr().libm.fillPartAmt;
   const rest = full[full.length - 1].amount;
-  if (rest <= 0) return `Bagian-bagiannya lebih Rp${num(-rest)} dari totalnya.`;
+  if (rest <= 0) return tr().libm.partsOver(num(-rest));
   return null;
 }
 

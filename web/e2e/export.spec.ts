@@ -36,7 +36,7 @@ test("download the full backup and the transactions CSV", async ({ page }) => {
     expect(body.includes(Buffer.from(name)), name).toBeTruthy();
   }
 
-  await page.goto("/atur");
+  await page.goto("/settings");
   const main = page.locator("main:visible");
   await expect(main.getByRole("link", { name: "Download backup" })).toHaveAttribute("href", "/api/v1/finance/export/backup.zip");
   await main.getByRole("button", { name: "Tahun ini" }).click();
@@ -50,7 +50,7 @@ test("subscribe to the bills calendar, replace the link, and turn it off", async
   });
   expect(bill.ok(), await bill.text()).toBeTruthy();
 
-  await page.goto("/atur");
+  await page.goto("/settings");
   const main = page.locator("main:visible");
   await main.getByRole("button", { name: "Buat link kalender" }).click();
   const field = main.getByLabel("Link kalender");

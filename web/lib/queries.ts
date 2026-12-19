@@ -48,6 +48,13 @@ export function useAccounts() {
   });
 }
 
+export function useAllCategories() {
+  return useQuery({
+    queryKey: [...keys.categories, "all"],
+    queryFn: ({ signal }) => api<{ categories: Category[] }>("/finance/categories?include_archived=true", { signal }),
+  });
+}
+
 export function useCategories() {
   return useQuery({
     queryKey: keys.categories,

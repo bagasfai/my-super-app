@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, ApiError, newKey } from "@/lib/api";
 import { isOffline } from "@/lib/net";
@@ -10,11 +11,12 @@ import { dayShort, num, shortDate } from "@/lib/format";
 import { Sheet } from "./Sheet";
 import { AmountDisplay, Keypad } from "./Keypad";
 import { Calendar } from "./Calendar";
-import { ChevronDown } from "./Icons";
+import { ChevronDown, Glyph } from "./Icons";
 import { swatch } from "./CategoryBadge";
 import { accountSub, leafCategories } from "@/lib/categories";
 import { MAX_PARTS, partWidths, splitProblem, withRemainder, type Part } from "@/lib/splits";
 import { SPLIT_CHOICES, SPLIT_MAX, SPLIT_MIN, rupiahInput, splitSummary } from "@/lib/instalments";
+import { useT } from "@/lib/i18n";
 
 
 type Kind = "expense" | "income";
@@ -32,6 +34,7 @@ export function EntrySheet({ today, accounts, categories, favorites, defaultAcco
   onClose: () => void;
   onSaved: (msg: string) => void;
 }) {
+  const t = useT();
   const active = accounts.filter((a) => !a.archived);
   const startAcc = template?.use_account_id ?? defaultAccountId;
   const [kind, setKind] = useState<Kind>(editing?.kind === "income" || template?.kind === "income" ? "income" : "expense");
@@ -142,11 +145,11 @@ export function EntrySheet({ today, accounts, categories, favorites, defaultAcco
     }
     const first = parts ? cats.find((c) => c.id === parts[0].catId) ?? null : cat;
     if (!(amount > 0) || !acc || !first) {
-      setError(!acc ? "Pilih akun dulu." : !cat ? "Pilih kategori dulu." : "Isi nominalnya dulu.");
+      setError(!acc ? t.entry.pickAccount : !cat ? t.entry.pickCategory : t.entry.enterAmount);
       return;
     }
     if (splitCount && (splitCount < SPLIT_MIN || splitCount > SPLIT_MAX)) {
-      setError(`Cicilan ${SPLIT_MIN} sampai ${SPLIT_MAX} bulan.`);
+      setError(t.entry.splitRange(SPLIT_MIN, SPLIT_MAX));
       return;
     }
     if (summary?.tooLow) {
@@ -167,7 +170,7 @@ export function EntrySheet({ today, accounts, categories, favorites, defaultAcco
             event_id: kind === "expense" ? eventId : null, ...splitBody,
           },
         });
-        onSaved("Perubahan disimpan");
+        onSaved(t.entry.changesSaved);
       } else {
         const body = {
           account_id: acc.id, txn_date: date, amount: signedAmount, kind, category_id: first.id, note, splits,
@@ -177,10 +180,10 @@ export function EntrySheet({ today, accounts, categories, favorites, defaultAcco
         const queue = () => {
           enqueue({
             key: idemKey, path: "/finance/transactions", body, amount: signedAmount, kind, txn_date: date,
-            label: note.trim() || (fullParts ? `${first.name} + ${fullParts.length - 1} lainnya` : first.name),
+            label: note.trim() || (fullParts ? t.ledger.more(first.name, fullParts.length - 1) : first.name),
             account_name: acc.name, category_id: first.id, category_name: first.name, category_color: first.color ?? null,
           });
-          onSaved(`${kind === "income" ? "Pemasukan" : "Pengeluaran"} Rp${num(amount)} disimpan di HP, dikirim begitu ada sinyal`);
+          onSaved(t.entry.queued(kind, num(amount)));
         };
         if (isOffline()) {
           queue();
@@ -195,8 +198,8 @@ export function EntrySheet({ today, accounts, categories, favorites, defaultAcco
           }
           throw e;
         }
-        onSaved(kind === "income" ? `Pemasukan Rp${num(amount)} dicatat`
-          : splitCount ? `Pengeluaran Rp${num(amount)} dicatat, dicicil ${splitCount} bulan` : `Pengeluaran Rp${num(amount)} dicatat`);
+        onSaved(kind === "income" ? t.entry.recordedIncome(num(amount))
+          : splitCount ? t.entry.recordedSplit(num(amount), splitCount) : t.entry.recordedExpense(num(amount)));
       }
     } catch (e) {
       setError(e instanceof ApiError ? Object.values(e.fields)[0] ?? e.message : String(e));
@@ -209,7 +212,7 @@ export function EntrySheet({ today, accounts, categories, favorites, defaultAcco
     setSaving(true);
     try {
       await api(`/finance/transactions/${editing.id}`, { method: "DELETE" });
-      onSaved("Transaksi dihapus");
+      onSaved(t.entry.deleted);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : String(e));
       setSaving(false);
@@ -217,22 +220,22 @@ export function EntrySheet({ today, accounts, categories, favorites, defaultAcco
   };
 
   const selects = [
-    { key: "date" as const, label: "Tanggal", value: dayShort(date, today), warn: date !== today },
+    { key: "date" as const, label: t.entry.date, value: dayShort(date, today), warn: date !== today },
     parts
-      ? { key: "cat" as const, label: "Kategori", value: `${parts.length} kategori` }
-      : { key: "cat" as const, label: ruleName ? `Kategori (aturan ${ruleName})` : "Kategori", value: cat?.name ?? "Pilih", auto: ruleName && cat ? swatch(cat.color) : undefined },
-    { key: "acc" as const, label: "Akun", value: acc?.name ?? "Pilih" },
+      ? { key: "cat" as const, label: t.entry.category, value: t.entry.partsCount(parts.length) }
+      : { key: "cat" as const, label: ruleName ? t.entry.categoryRule(ruleName) : t.entry.category, value: cat?.name ?? t.entry.pick, auto: ruleName && cat ? swatch(cat.color) : undefined },
+    { key: "acc" as const, label: t.entry.account, value: acc?.name ?? t.entry.pick },
   ];
 
-  const title = editing ? "Ubah transaksi" : kind === "expense" ? "Catat pengeluaran" : "Catat pemasukan";
+  const title = editing ? t.entry.edit : kind === "expense" ? t.entry.newExpense : t.entry.newIncome;
 
   return (
     <Sheet title={title} onClose={onClose}>
-      <div style={{ display: "flex", gap: 6 }} role="group" aria-label="Jenis transaksi">
+      <div style={{ display: "flex", gap: 6 }} role="group" aria-label={t.entry.kindGroup}>
         {(["expense", "income"] as Kind[]).map((k) => (
           <button key={k} className="chip" aria-pressed={kind === k} onClick={() => switchKind(k)}
             style={{ background: kind === k ? (k === "expense" ? "var(--rose)" : "var(--pandan)") : "var(--field)" }}>
-            {k === "expense" ? "Pengeluaran" : "Pemasukan"}
+            {k === "expense" ? t.common.expense : t.common.income}
           </button>
         ))}
       </div>
@@ -246,7 +249,7 @@ export function EntrySheet({ today, accounts, categories, favorites, defaultAcco
             {c.name}
           </button>
         ))}
-        <button className="chip chip-dashed" onClick={startParts} disabled={amount <= 0} title={amount <= 0 ? "Isi nominalnya dulu" : undefined}>Pecah</button>
+        <button className="chip chip-dashed" onClick={startParts} disabled={amount <= 0} title={amount <= 0 ? t.entry.enterAmountHint : undefined}>{t.entry.split}</button>
       </div>}
 
       <div style={{ display: "grid", gridTemplateColumns: "0.85fr 1.3fr 0.85fr", gap: 6 }}>
@@ -263,9 +266,9 @@ export function EntrySheet({ today, accounts, categories, favorites, defaultAcco
         ))}
       </div>
 
-      <input className="field" aria-label="Catatan" placeholder="Catatan (opsional)" value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} />
+      <input className="field" aria-label={t.entry.note} placeholder={t.entry.notePh} value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} />
       {fullParts && (
-        <div className="parts" role="group" aria-label="Pecah per kategori">
+        <div className="parts" role="group" aria-label={t.entry.partsGroup}>
           <div className="parts-bar" aria-hidden="true">
             {partWidths(amount, fullParts).map((w, i) => {
               const c = cats.find((x) => x.id === fullParts[i].catId);
@@ -279,33 +282,33 @@ export function EntrySheet({ today, accounts, categories, favorites, defaultAcco
               <div key={i} className="part-row">
                 <button type="button" className="part-cat" aria-expanded={picker === "cat" && partPick === i} onClick={() => openCatPicker(i)}>
                   <span className="part-dot" style={{ background: c ? swatch(c.color) : "transparent" }} />
-                  <span className="part-name" data-empty={!c || undefined}>{c?.name ?? "Pilih kategori"}</span>
+                  <span className="part-name" data-empty={!c || undefined}>{c?.name ?? t.entry.pickCat}</span>
                   <ChevronDown />
                 </button>
                 {last ? (
-                  <span className="part-rest tn" data-over={p.amount < 0 || undefined} aria-label={`Sisa untuk bagian ${i + 1}`}>
-                    {p.amount < 0 ? `lebih ${num(-p.amount)}` : num(p.amount)}
+                  <span className="part-rest tn" data-over={p.amount < 0 || undefined} aria-label={t.entry.restFor(i + 1)}>
+                    {p.amount < 0 ? t.entry.over(num(-p.amount)) : num(p.amount)}
                   </span>
                 ) : (
-                  <input className="field tn part-amt" inputMode="numeric" placeholder="0" aria-label={`Nominal bagian ${i + 1}`}
+                  <input className="field tn part-amt" inputMode="numeric" placeholder="0" aria-label={t.entry.partAmount(i + 1)}
                     value={p.amount ? num(p.amount) : ""} onChange={(e) => setPart(i, { amount: rupiahInput(e.target.value) })} />
                 )}
                 {fullParts.length > 2 && (
-                  <button type="button" className="part-x" aria-label={`Hapus bagian ${i + 1}`} onClick={() => removePart(i)}>×</button>
+                  <button type="button" className="part-x" aria-label={t.entry.removePart(i + 1)} onClick={() => removePart(i)}>×</button>
                 )}
               </div>
             );
           })}
           <div className="parts-foot">
-            {fullParts.length < MAX_PARTS && <button type="button" className="link-btn" onClick={addPart}>Tambah bagian</button>}
-            <span className="parts-hint">Terakhir dapat sisanya</span>
-            <button type="button" className="link-btn" onClick={() => { setParts(null); setPicker(null); }}>Batal pecah</button>
+            {fullParts.length < MAX_PARTS && <button type="button" className="link-btn" onClick={addPart}>{t.entry.addPart}</button>}
+            <span className="parts-hint">{t.entry.lastGetsRest}</span>
+            <button type="button" className="link-btn" onClick={() => { setParts(null); setPicker(null); }}>{t.entry.cancelSplit}</button>
           </div>
         </div>
       )}
       {kind === "expense" && evPick.open.length > 0 && (
-        <div className="ev-pick scroll" role="group" aria-label="Masuk acara">
-          <span>Acara</span>
+        <div className="ev-pick scroll" role="group" aria-label={t.entry.eventGroup}>
+          <span>{t.entry.event}</span>
           {evPick.open.map((e) => (
             <button key={e.id} type="button" className="chip" aria-pressed={eventId === e.id}
               style={{ background: eventId === e.id ? "var(--gula)" : "var(--field)" }}
@@ -317,12 +320,12 @@ export function EntrySheet({ today, accounts, categories, favorites, defaultAcco
       )}
       {canSplit && (
         <div className="split-pick">
-          <div className="ev-pick scroll" role="group" aria-label="Cicilan kartu">
-            <span>Cicilan</span>
+          <div className="ev-pick scroll" role="group" aria-label={t.entry.cardGroup}>
+            <span>{t.entry.instalment}</span>
             <button type="button" className="chip" aria-pressed={splitCount === 0}
               style={{ background: splitCount === 0 ? "var(--ube)" : "var(--field)" }}
               onClick={() => { setSplit(0); setSplitOther(false); }}>
-              Penuh
+              {t.entry.full}
             </button>
             {SPLIT_CHOICES.map((n) => (
               <button key={n} type="button" className="chip" aria-pressed={!splitOther && splitCount === n}
@@ -334,39 +337,39 @@ export function EntrySheet({ today, accounts, categories, favorites, defaultAcco
             <button type="button" className="chip" aria-pressed={splitOther}
               style={{ background: splitOther ? "var(--ube)" : "var(--field)" }}
               onClick={() => { setSplitOther(true); if (!splitCount || (SPLIT_CHOICES as readonly number[]).includes(splitCount)) setSplit(24); }}>
-              Lainnya
+              {t.entry.other}
             </button>
           </div>
           {splitOther && (
             <label className="split-other">
-              <input className="field tn" type="number" inputMode="numeric" min={SPLIT_MIN} max={SPLIT_MAX} aria-label="Berapa kali cicilan"
+              <input className="field tn" type="number" inputMode="numeric" min={SPLIT_MIN} max={SPLIT_MAX} aria-label={t.entry.howMany}
                 value={split || ""} onChange={(e) => setSplit(Math.min(SPLIT_MAX, Math.max(0, parseInt(e.target.value || "0", 10))))} />
-              <span>kali, {SPLIT_MIN} sampai {SPLIT_MAX}</span>
+              <span>{t.entry.timesRange(SPLIT_MIN, SPLIT_MAX)}</span>
             </label>
           )}
           {splitCount > 0 && (
             <>
               <div className="split-costs">
                 <label>
-                  <span>Tagihan per bulan</span>
-                  <input className="field tn" inputMode="numeric" placeholder="Kosong = tanpa bunga"
+                  <span>{t.entry.monthlyBill}</span>
+                  <input className="field tn" inputMode="numeric" placeholder={t.entry.monthlyPh}
                     value={monthly ? num(monthly) : ""} onChange={(e) => setMonthly(rupiahInput(e.target.value))} />
                 </label>
                 <label>
-                  <span>Biaya admin</span>
+                  <span>{t.entry.adminFee}</span>
                   <input className="field tn" inputMode="numeric" placeholder="0"
                     value={fee ? num(fee) : ""} onChange={(e) => setFee(rupiahInput(e.target.value))} />
                 </label>
               </div>
               <p className="split-line tn" role="status" data-warn={summary?.tooLow || undefined}>
-                {summary ? summary.line : "Isi nominalnya dulu untuk melihat cicilan per bulan."}
+                {summary ? summary.line : t.entry.splitHint}
                 {summary?.note && <span> {summary.note}</span>}
               </p>
             </>
           )}
         </div>
       )}
-      <span className="sr-only" role="status">{ruleName && cat ? `Kategori ${cat.name} diisi dari aturan ${ruleName}` : ""}</span>
+      <span className="sr-only" role="status">{ruleName && cat ? t.entry.ruleFilled(cat.name, ruleName) : ""}</span>
 
       {error && <div className="field-error" role="alert">{error}</div>}
 
@@ -374,9 +377,12 @@ export function EntrySheet({ today, accounts, categories, favorites, defaultAcco
         <div style={{ minHeight: 262, display: "flex", flexDirection: "column", gap: 6 }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
             <span style={{ fontSize: 14, fontWeight: 700 }}>
-              {picker === "date" ? "Pilih tanggal" : picker === "cat" ? (parts && partPick !== null ? `Kategori bagian ${partPick + 1}` : "Pilih kategori") : "Pilih akun"}
+              {picker === "date" ? t.entry.pickDate : picker === "cat" ? (parts && partPick !== null ? t.entry.partCategory(partPick + 1) : t.entry.pickCat) : t.entry.pickAccountTitle}
             </span>
-            <button className="link-btn" onClick={() => setPicker(null)}>Kembali ke angka</button>
+            <span style={{ display: "flex", gap: 14 }}>
+              {picker === "cat" && <Link href="/category" className="link-btn" style={{ display: "inline-flex", alignItems: "center" }}>{t.entry.manage}</Link>}
+              <button className="link-btn" onClick={() => setPicker(null)}>{t.entry.backToAmount}</button>
+            </span>
           </div>
           {picker === "date" && <Calendar value={date} today={today} onPick={(d) => { setDate(d); setPicker(null); }} />}
           {picker !== "date" && (
@@ -392,7 +398,13 @@ export function EntrySheet({ today, accounts, categories, favorites, defaultAcco
                     setPicker(null);
                   }}
                     style={{ flex: "none", minHeight: 48, border: 0, borderTop: i ? "1px solid var(--hair)" : 0, background: "transparent", display: "flex", alignItems: "center", gap: 10, padding: "0 4px", textAlign: "left" }}>
-                    <span style={{ width: 10, height: 10, borderRadius: 5, background: dot, flex: "none" }} />
+                    {picker === "cat" ? (
+                      <span className="pick-badge" style={{ background: swatch((o as Category).color), boxShadow: on ? "0 0 0 2px var(--ink)" : undefined }}>
+                        <Glyph name={(o as Category).icon} size={15} />
+                      </span>
+                    ) : (
+                      <span style={{ width: 10, height: 10, borderRadius: 5, background: dot, flex: "none" }} />
+                    )}
                     <span style={{ flex: 1, fontSize: 15, fontWeight: on ? 800 : 500 }}>{o.name}</span>
                     {picker === "acc" && <span className="tn" style={{ fontSize: 13, color: "var(--muted)" }}>{accountSub(o as Account)}</span>}
                   </button>
@@ -408,12 +420,12 @@ export function EntrySheet({ today, accounts, categories, favorites, defaultAcco
       {editing && (
         confirmDelete ? (
           <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-            <span style={{ flex: 1, fontSize: 14 }}>Hapus transaksi {shortDate(editing.txn_date)} ini?</span>
-            <button className="chip" onClick={() => setConfirmDelete(false)}>Batal</button>
-            <button className="chip" style={{ background: "var(--rose)", color: "var(--on-pastel)" }} onClick={remove} disabled={saving}>Hapus</button>
+            <span style={{ flex: 1, fontSize: 14 }}>{t.entry.confirmDelete(shortDate(editing.txn_date))}</span>
+            <button className="chip" onClick={() => setConfirmDelete(false)}>{t.common.cancel}</button>
+            <button className="chip" style={{ background: "var(--rose)", color: "var(--on-pastel)" }} onClick={remove} disabled={saving}>{t.common.delete}</button>
           </div>
         ) : (
-          <button className="link-btn" style={{ alignSelf: "center", color: "var(--out-ink)" }} onClick={() => setConfirmDelete(true)}>Hapus transaksi</button>
+          <button className="link-btn" style={{ alignSelf: "center", color: "var(--out-ink)" }} onClick={() => setConfirmDelete(true)}>{t.entry.deleteTxn}</button>
         )
       )}
     </Sheet>
@@ -422,14 +434,15 @@ export function EntrySheet({ today, accounts, categories, favorites, defaultAcco
 
 /** Transfers, opening balances and adjustments can't be edited, only removed and re-entered. */
 export function ReadOnlySheet({ txn, onClose, onSaved }: { txn: Txn; onClose: () => void; onSaved: (msg: string) => void }) {
+  const t = useT();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const label = txn.kind === "transfer" ? "Transfer" : txn.kind === "opening" ? "Saldo awal" : "Koreksi saldo";
+  const label = txn.kind === "transfer" ? t.entry.transfer : txn.kind === "opening" ? t.entry.opening : t.entry.adjustment;
   const remove = async () => {
     setBusy(true);
     try {
       await api(`/finance/transactions/${txn.id}`, { method: "DELETE" });
-      onSaved(`${label} dihapus`);
+      onSaved(t.entry.deletedThing(label));
     } catch (e) {
       setError(e instanceof ApiError ? e.message : String(e));
       setBusy(false);
@@ -439,13 +452,13 @@ export function ReadOnlySheet({ txn, onClose, onSaved }: { txn: Txn; onClose: ()
     <Sheet title={label} onClose={onClose}>
       <div className="disp tn" style={{ fontSize: 40, fontWeight: 800, letterSpacing: "-0.03em" }}>Rp{num(txn.amount)}</div>
       <p style={{ margin: 0, fontSize: 15, color: "var(--muted)", lineHeight: 1.5 }}>
-        {txn.kind === "transfer" ? `${txn.from_account_name} ke ${txn.account_name}` : txn.account_name}, {shortDate(txn.txn_date)}.
-        {" "}{label} tidak bisa diubah. Hapus lalu catat ulang kalau ada yang salah
-        {txn.kind === "transfer" ? "; biaya adminnya ikut terhapus." : "."}
+        {txn.kind === "transfer" ? t.entry.to(txn.from_account_name ?? "?", txn.account_name) : txn.account_name}, {shortDate(txn.txn_date)}.
+        {" "}{t.entry.readOnly(label)}
+        {txn.kind === "transfer" ? t.entry.feeGoesToo : "."}
       </p>
       {error && <div className="field-error" role="alert">{error}</div>}
       <button className="primary-btn" style={{ background: "var(--rose)", color: "var(--on-pastel)" }} onClick={remove} disabled={busy}>
-        Hapus {label.toLowerCase()}
+        {t.entry.deleteThing(label)}
       </button>
     </Sheet>
   );

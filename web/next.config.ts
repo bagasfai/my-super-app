@@ -22,6 +22,14 @@ const nextConfig: NextConfig = {
       { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }] },
     ];
   },
+  // Routes were Indonesian before; old bookmarks and installed shortcuts still land on the right page.
+  async redirects() {
+    const moved: [string, string][] = [
+      ["anggaran", "budget"], ["tagihan", "bills"], ["tabungan", "savings"], ["laporan", "reports"],
+      ["pensiun", "retirement"], ["atur", "settings"], ["kategori", "category"],
+    ];
+    return moved.map(([from, to]) => ({ source: `/${from}`, destination: `/${to}`, permanent: true }));
+  },
   async rewrites() {
     return [{ source: "/api/:path*", destination: `${API_URL}/api/:path*` }];
   },

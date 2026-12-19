@@ -1,4 +1,5 @@
-import { MONTHS_FULL, parseDate } from "./format";
+import { dec, monthFull, num, parseDate } from "./format";
+import { tr } from "@/lib/i18n";
 
 /** Withdraw 4% a year: the pile has to be 25 years of spending. */
 export const FIRE_MULTIPLE = 25;
@@ -69,14 +70,15 @@ export function addMonths(iso: string, months: number): string {
 /** "Maret 2045" */
 export function monthYear(iso: string): string {
   const d = parseDate(iso);
-  return `${MONTHS_FULL[d.getMonth()]} ${d.getFullYear()}`;
+  return `${monthFull(d.getMonth())} ${d.getFullYear()}`;
 }
 
 /** "18 tahun 4 bulan" / "7 bulan" */
 export function duration(months: number): string {
   const y = Math.floor(months / 12);
   const m = months % 12;
-  return [y > 0 ? `${y} tahun` : "", m > 0 ? `${m} bulan` : ""].filter(Boolean).join(" ") || "0 bulan";
+  const t = tr().libm;
+  return [y > 0 ? t.years(y) : "", m > 0 ? t.months(m) : ""].filter(Boolean).join(" ") || t.zeroMonths;
 }
 
 export function planFire(i: FireInputs): FirePlanResult {
@@ -108,9 +110,9 @@ export function planFire(i: FireInputs): FirePlanResult {
 
 /** Big rupiah in words, for a rough figure: "Rp4,6 miliar", "Rp850 juta". */
 export function rpWords(n: number): string {
-  const f = (v: number) => v.toLocaleString("id-ID", { maximumFractionDigits: 1 });
-  if (n >= 1e12) return `Rp${f(n / 1e12)} triliun`;
-  if (n >= 1e9) return `Rp${f(n / 1e9)} miliar`;
-  if (n >= 1e6) return `Rp${Math.round(n / 1e6)} juta`;
-  return `Rp${Math.round(n).toLocaleString("id-ID")}`;
+  const m = tr().libm;
+  if (n >= 1e12) return m.trillion(dec(n / 1e12));
+  if (n >= 1e9) return m.billion(dec(n / 1e9));
+  if (n >= 1e6) return m.millionW(String(Math.round(n / 1e6)));
+  return `Rp${num(n)}`;
 }

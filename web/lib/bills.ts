@@ -1,14 +1,15 @@
 import type { Bill, Occurrence } from "./types";
-import { MONTHS_FULL, daysBetween } from "./format";
+import { dayMonth, monthFull, daysBetween } from "./format";
+import { tr } from "@/lib/i18n";
 
 export type BillGroup = { key: "overdue" | "before" | "after"; label: string; items: Occurrence[] };
 
 /** Splits occurrences into what is late, what falls before payday, and what comes after it. */
 export function groupOccurrences(occ: Occurrence[]): BillGroup[] {
   const groups: BillGroup[] = [
-    { key: "overdue", label: "Lewat jatuh tempo", items: [] },
-    { key: "before", label: "Sebelum gajian", items: [] },
-    { key: "after", label: "Setelah gajian", items: [] },
+    { key: "overdue", label: tr().libb.overdue, items: [] },
+    { key: "before", label: tr().libb.before, items: [] },
+    { key: "after", label: tr().libb.after, items: [] },
   ];
   for (const o of occ) {
     if (o.status === "overdue") groups[0].items.push(o);
@@ -26,15 +27,17 @@ export function runwayPos(date: string, today: string, payday: string): number {
 }
 
 export function ruleText(b: Pick<Bill, "frequency" | "due_day" | "due_month">): string {
-  const day = b.due_day === 31 ? "akhir bulan" : `tgl ${b.due_day}`;
-  if (b.frequency === "yearly" && b.due_month) return `Tiap ${b.due_day} ${MONTHS_FULL[b.due_month - 1]}`;
-  return `Tiap ${day}`;
+  const t = tr().libb;
+  const day = b.due_day === 31 ? t.endOfMonth : t.dayOf(b.due_day);
+  if (b.frequency === "yearly" && b.due_month) return t.yearly(dayMonth(b.due_day, monthFull(b.due_month - 1)));
+  return t.every(day);
 }
 
 export function dueText(o: Occurrence, today: string): string {
   const d = daysBetween(today, o.due_date);
-  if (o.status === "overdue") return `Lewat ${-d} hari`;
-  if (d === 0) return "Hari ini";
-  if (d === 1) return "Besok";
-  return `${d} hari lagi`;
+  const t = tr().libb;
+  if (o.status === "overdue") return t.late(-d);
+  if (d === 0) return t.today;
+  if (d === 1) return t.tomorrow;
+  return t.inDays(d);
 }

@@ -3,20 +3,17 @@
 import { useState } from "react";
 import { api, ApiError } from "@/lib/api";
 import type { Account, Bill, Category, Occurrence } from "@/lib/types";
-import { MONTHS_FULL, num, shortDate } from "@/lib/format";
+import { monthFull, num, shortDate } from "@/lib/format";
 import { leafCategories } from "@/lib/categories";
 import { Sheet } from "./Sheet";
+import { tr, useT } from "@/lib/i18n";
 
 const firstError = (e: unknown) => (e instanceof ApiError ? Object.values(e.fields)[0] ?? e.message : String(e));
 const digitsOnly = (v: string) => v.replace(/\D/g, "").replace(/^0+/, "").slice(0, 12);
 const toInt = (v: string) => parseInt(v || "0", 10);
 
 type Kind = "fixed" | "card_statement" | "installment";
-const KINDS: { kind: Kind; label: string; hint: string }[] = [
-  { kind: "fixed", label: "Tetap", hint: "Nominal sama tiap kali: kost, internet, langganan, pulsa." },
-  { kind: "card_statement", label: "Kartu kredit", hint: "Nominalnya ikut belanja di kartu sejak cetak tagihan lalu." },
-  { kind: "installment", label: "Cicilan", hint: "Pinjaman atau paylater dengan jumlah cicilan tetap." },
-];
+const KINDS: Kind[] = ["fixed", "card_statement", "installment"];
 
 function MoneyField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
   return (
@@ -42,7 +39,7 @@ function AccountSelect({ label, value, onChange, accounts }: {
   return (
     <label className="field-label">{label}
       <select className="field" value={value} onChange={(e) => onChange(e.target.value)}>
-        <option value="">Pilih akun</option>
+        <option value="">{tr().bills.pickAccount}</option>
         {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
       </select>
     </label>
@@ -59,6 +56,7 @@ export function AddBillSheet({ accounts, categories, today, onClose, onSaved }: 
   onClose: () => void;
   onSaved: (msg: string) => void;
 }) {
+  const t = useT();
   const [kind, setKind] = useState<Kind>("fixed");
   const [name, setName] = useState("");
   const [amount, setAmount] = useState("");
@@ -84,7 +82,7 @@ export function AddBillSheet({ accounts, categories, today, onClose, onSaved }: 
     setCard(id);
     const c = cards.find((x) => x.id === id);
     if (c) {
-      if (!name) setName(`Tagihan ${c.name}`);
+      if (!name) setName(t.bills.billOf(c.name));
       if (c.statement_day) setStatementDay(String(c.statement_day));
       if (c.due_day) setDueDay(String(c.due_day));
     }
@@ -115,7 +113,7 @@ export function AddBillSheet({ accounts, categories, today, onClose, onSaved }: 
           },
         });
       }
-      onSaved(`${name.trim()} ditambahkan`);
+      onSaved(t.bills.added(name.trim()));
     } catch (err) {
       setError(firstError(err));
       setBusy(false);
@@ -125,51 +123,51 @@ export function AddBillSheet({ accounts, categories, today, onClose, onSaved }: 
   const perInstalment = toInt(principal) && toInt(total) ? Math.floor(toInt(principal) / toInt(total)) : 0;
 
   return (
-    <Sheet title="Tambah tagihan" onClose={onClose}>
+    <Sheet title={t.bills.addBill} onClose={onClose}>
       <form onSubmit={save} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-        <div role="radiogroup" aria-label="Jenis tagihan" className="kind-tabs">
+        <div role="radiogroup" aria-label={t.bills.kindGroup} className="kind-tabs">
           {KINDS.map((k) => (
-            <button key={k.kind} type="button" role="radio" aria-checked={kind === k.kind} onClick={() => setKind(k.kind)}>{k.label}</button>
+            <button key={k} type="button" role="radio" aria-checked={kind === k} onClick={() => setKind(k)}>{t.bills.kinds[k][0]}</button>
           ))}
         </div>
-        <p style={{ margin: "-4px 2px 0", fontSize: 13, color: "var(--muted)" }}>{KINDS.find((k) => k.kind === kind)!.hint}</p>
+        <p style={{ margin: "-4px 2px 0", fontSize: 13, color: "var(--muted)" }}>{t.bills.kinds[kind][1]}</p>
 
         {kind === "card_statement" && (
           cards.length === 0
-            ? <p className="field-error">Belum ada akun kartu kredit atau paylater. Tambah dulu di Wallet.</p>
-            : <AccountSelect label="Kartu" value={card} onChange={pickCard} accounts={cards} />
+            ? <p className="field-error">{t.bills.noCards}</p>
+            : <AccountSelect label={t.bills.card} value={card} onChange={pickCard} accounts={cards} />
         )}
         {kind === "installment" && (
           debts.length === 0
-            ? <p className="field-error">Belum ada akun utang. Tambah akun pinjaman atau paylater di Wallet, saldo awalnya minus sisa pokok.</p>
-            : <AccountSelect label="Akun utangnya" value={loan} onChange={setLoan} accounts={debts} />
+            ? <p className="field-error">{t.bills.noDebts}</p>
+            : <AccountSelect label={t.bills.debtAccount} value={loan} onChange={setLoan} accounts={debts} />
         )}
 
-        <label className="field-label">Nama
+        <label className="field-label">{t.bills.name}
           <input className="field" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} required
-            placeholder={kind === "installment" ? "ShopeePinjam, cicilan HP…" : kind === "card_statement" ? "Tagihan Mandiri" : "Kost, Internet, Netflix…"} />
+            placeholder={t.bills.namePh[kind]} />
         </label>
 
         {kind === "fixed" && (
           <>
-            <MoneyField label="Nominal (Rp)" value={amount} onChange={setAmount} />
-            <div className="kind-tabs" role="radiogroup" aria-label="Seberapa sering">
-              <button type="button" role="radio" aria-checked={!yearly} onClick={() => setYearly(false)}>Tiap bulan</button>
-              <button type="button" role="radio" aria-checked={yearly} onClick={() => setYearly(true)}>Tiap tahun</button>
+            <MoneyField label={t.bills.amount} value={amount} onChange={setAmount} />
+            <div className="kind-tabs" role="radiogroup" aria-label={t.bills.howOften}>
+              <button type="button" role="radio" aria-checked={!yearly} onClick={() => setYearly(false)}>{t.bills.monthly}</button>
+              <button type="button" role="radio" aria-checked={yearly} onClick={() => setYearly(true)}>{t.bills.yearly}</button>
             </div>
             <div style={{ display: "grid", gridTemplateColumns: yearly ? "1fr 1.4fr" : "1fr", gap: 10 }}>
-              <DayField label="Jatuh tempo tanggal" value={dueDay} onChange={setDueDay} />
+              <DayField label={t.bills.dueDay} value={dueDay} onChange={setDueDay} />
               {yearly && (
-                <label className="field-label">Bulan
+                <label className="field-label">{t.bills.month}
                   <select className="field" value={dueMonth} onChange={(e) => setDueMonth(e.target.value)}>
-                    {MONTHS_FULL.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
+                    {Array.from({ length: 12 }, (_, i) => <option key={i} value={i + 1}>{monthFull(i)}</option>)}
                   </select>
                 </label>
               )}
             </div>
-            <label className="field-label">Kategori
+            <label className="field-label">{t.bills.category}
               <select className="field" value={category} onChange={(e) => setCategory(e.target.value)}>
-                <option value="">Tanpa kategori</option>
+                <option value="">{t.bills.noCategory}</option>
                 {expense.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
             </label>
@@ -178,40 +176,40 @@ export function AddBillSheet({ accounts, categories, today, onClose, onSaved }: 
 
         {kind === "card_statement" && (
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-            <DayField label="Cetak tagihan tgl" value={statementDay} onChange={setStatementDay} />
-            <DayField label="Jatuh tempo tgl" value={dueDay} onChange={setDueDay} />
+            <DayField label={t.bills.statementDay} value={statementDay} onChange={setStatementDay} />
+            <DayField label={t.bills.dueDayShort} value={dueDay} onChange={setDueDay} />
           </div>
         )}
 
         {kind === "installment" && (
           <>
-            <MoneyField label="Pokok pinjaman (Rp)" value={principal} onChange={setPrincipal} />
+            <MoneyField label={t.bills.principal} value={principal} onChange={setPrincipal} />
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-              <label className="field-label">Jumlah cicilan
+              <label className="field-label">{t.bills.count}
                 <input className="field tn" inputMode="numeric" value={total} placeholder="6"
                   onChange={(e) => setTotal(e.target.value.replace(/\D/g, "").slice(0, 3))} />
               </label>
-              <label className="field-label">Sudah dibayar
+              <label className="field-label">{t.bills.paidSoFar}
                 <input className="field tn" inputMode="numeric" value={paid}
                   onChange={(e) => setPaid(e.target.value.replace(/\D/g, "").slice(0, 3))} />
               </label>
             </div>
-            <MoneyField label="Cicilan per bulan (Rp)" value={amount} onChange={setAmount} />
+            <MoneyField label={t.bills.perMonth} value={amount} onChange={setAmount} />
             {perInstalment > 0 && toInt(amount) > perInstalment && (
               <p className="tn" style={{ margin: "-6px 2px 0", fontSize: 13, color: "var(--muted)" }}>
-                Tiap bayar: pokok {num(perInstalment)}, bunga {num(toInt(amount) - perInstalment)}. Bunganya dicatat sebagai pengeluaran.
+                {t.bills.split(num(perInstalment), num(toInt(amount) - perInstalment))}
               </p>
             )}
-            <label className="field-label">Cicilan berikutnya jatuh tempo
+            <label className="field-label">{t.bills.nextDue}
               <input className="field tn" type="date" value={nextDue} onChange={(e) => setNextDue(e.target.value)} />
             </label>
           </>
         )}
 
-        <AccountSelect label="Biasanya dibayar dari" value={payFrom} onChange={setPayFrom} accounts={payable(accounts)} />
+        <AccountSelect label={t.bills.payFrom} value={payFrom} onChange={setPayFrom} accounts={payable(accounts)} />
 
         {error && <div className="field-error" role="alert">{error}</div>}
-        <button className="primary-btn" type="submit" disabled={busy || !name.trim()}>{busy ? "Menyimpan" : "Tambah tagihan"}</button>
+        <button className="primary-btn" type="submit" disabled={busy || !name.trim()}>{busy ? t.common.saving : t.bills.addBill}</button>
       </form>
     </Sheet>
   );
@@ -226,6 +224,7 @@ export function PaySheet({ occ, bill, accounts, today, onClose, onSaved }: {
   onClose: () => void;
   onSaved: (msg: string) => void;
 }) {
+  const t = useT();
   const from = payable(accounts);
   const [amount, setAmount] = useState(String(occ.amount || ""));
   const [account, setAccount] = useState(occ.account_id ?? from[0]?.id ?? "");
@@ -249,18 +248,18 @@ export function PaySheet({ occ, bill, accounts, today, onClose, onSaved }: {
     e.preventDefault();
     run(() => api(`/finance/bills/${occ.bill_id}/pay`, {
       method: "POST", body: { due_date: occ.due_date, account_id: account, amount: toInt(amount), txn_date: date },
-    }), `${occ.name} lunas`);
+    }), t.bills.paid(occ.name));
   };
   const skip = () => run(() => api(`/finance/bills/${occ.bill_id}/skip`, { method: "POST", body: { due_date: occ.due_date } }),
-    `${occ.name} ${shortDate(occ.due_date)} dilewati`);
+    t.bills.skippedToast(occ.name, shortDate(occ.due_date)));
   const undo = () => run(() => api(`/finance/bills/${occ.bill_id}/payments/${occ.due_date}`, { method: "DELETE" }),
-    occ.status === "paid" ? `Pembayaran ${occ.name} dibatalkan` : `${occ.name} ${shortDate(occ.due_date)} dibuka lagi`);
+    occ.status === "paid" ? t.bills.unpaidToast(occ.name) : t.bills.reopened(occ.name, shortDate(occ.due_date)));
 
   const what = occ.kind === "card_statement"
-    ? "Dicatat sebagai transfer ke kartu, jadi tidak dihitung dua kali dengan belanja di kartu."
+    ? t.bills.whatCard
     : occ.kind === "installment"
-      ? "Pokoknya dicatat sebagai transfer ke akun pinjaman, sisanya sebagai pengeluaran bunga."
-      : "Dicatat sebagai pengeluaran dan tidak mengurangi jatah harian, karena sudah dikunci sejak awal.";
+      ? t.bills.whatLoan
+      : t.bills.whatFixed;
 
   return (
     <Sheet title={occ.name} onClose={onClose}
@@ -269,30 +268,30 @@ export function PaySheet({ occ, bill, accounts, today, onClose, onSaved }: {
         <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
           <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5 }}>
             {occ.status === "paid"
-              ? <>Lunas {occ.paid_on && shortDate(occ.paid_on)}, <span className="tn">Rp{num(occ.paid_amount)}</span>. Membatalkan juga menghapus transaksinya.</>
-              : <>Tagihan tanggal ini ditandai tidak perlu dibayar.</>}
+              ? <>{t.bills.paidDone(occ.paid_on ? shortDate(occ.paid_on) : "")}<span className="tn">Rp{num(occ.paid_amount)}</span>{t.bills.undoNote}</>
+              : <>{t.bills.skippedDone}</>}
           </p>
           {error && <div className="field-error" role="alert">{error}</div>}
-          <button className="primary-btn" onClick={undo} disabled={busy}>{occ.status === "paid" ? "Batalkan pembayaran" : "Buka lagi"}</button>
+          <button className="primary-btn" onClick={undo} disabled={busy}>{occ.status === "paid" ? t.bills.undoPay : t.bills.reopen}</button>
         </div>
       ) : (
         <form onSubmit={pay} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
           {occ.installment_no && (
-            <p className="tn" style={{ margin: 0, fontSize: 14, color: "var(--muted)" }}>Cicilan ke-{occ.installment_no} dari {occ.installment_of}</p>
+            <p className="tn" style={{ margin: 0, fontSize: 14, color: "var(--muted)" }}>{t.bills.nthOfLong(occ.installment_no, occ.installment_of ?? 0)}</p>
           )}
           {occ.estimate && (
-            <p style={{ margin: 0, fontSize: 14, color: "var(--muted)" }}>Tagihan kartu ini belum dicetak, nominalnya masih bisa bertambah.</p>
+            <p style={{ margin: 0, fontSize: 14, color: "var(--muted)" }}>{t.bills.estimate}</p>
           )}
-          <MoneyField label="Dibayar (Rp)" value={amount} onChange={setAmount} />
-          <AccountSelect label="Dari akun" value={account} onChange={setAccount} accounts={from} />
-          <label className="field-label">Tanggal bayar
+          <MoneyField label={t.bills.paidAmount} value={amount} onChange={setAmount} />
+          <AccountSelect label={t.bills.fromAccount} value={account} onChange={setAccount} accounts={from} />
+          <label className="field-label">{t.bills.payDate}
             <input className="field tn" type="date" value={date} max={today} onChange={(e) => setDate(e.target.value || today)} />
           </label>
           <p style={{ margin: 0, fontSize: 13, color: "var(--muted)", lineHeight: 1.45 }}>{what}</p>
           {error && <div className="field-error" role="alert">{error}</div>}
-          <button className="primary-btn" type="submit" disabled={busy || !account || !toInt(amount)}>{busy ? "Menyimpan" : `Bayar Rp${num(toInt(amount))}`}</button>
+          <button className="primary-btn" type="submit" disabled={busy || !account || !toInt(amount)}>{busy ? t.common.saving : t.bills.pay(num(toInt(amount)))}</button>
           {bill?.kind !== "installment" && (
-            <button type="button" className="link-btn" style={{ alignSelf: "center" }} onClick={skip} disabled={busy}>Lewati bulan ini</button>
+            <button type="button" className="link-btn" style={{ alignSelf: "center" }} onClick={skip} disabled={busy}>{t.bills.skip}</button>
           )}
         </form>
       )}
@@ -302,6 +301,7 @@ export function PaySheet({ occ, bill, accounts, today, onClose, onSaved }: {
 
 /** Change a bill's name, amount or due day, or stop it. */
 export function EditBillSheet({ bill, onClose, onSaved }: { bill: Bill; onClose: () => void; onSaved: (msg: string) => void }) {
+  const t = useT();
   const [name, setName] = useState(bill.name);
   const [amount, setAmount] = useState(String(bill.amount ?? ""));
   const [dueDay, setDueDay] = useState(String(bill.due_day));
@@ -322,28 +322,28 @@ export function EditBillSheet({ bill, onClose, onSaved }: { bill: Bill; onClose:
   };
   const save = (e: React.FormEvent) => {
     e.preventDefault();
-    send({ name, amount: bill.kind === "card_statement" ? null : toInt(amount), due_day: toInt(dueDay) }, `${name.trim()} disimpan`);
+    send({ name, amount: bill.kind === "card_statement" ? null : toInt(amount), due_day: toInt(dueDay) }, t.bills.saved(name.trim()));
   };
 
   return (
     <Sheet title={bill.name} onClose={onClose}>
       <form onSubmit={save} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-        <label className="field-label">Nama
+        <label className="field-label">{t.bills.name}
           <input className="field" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} required />
         </label>
-        {bill.kind !== "card_statement" && <MoneyField label="Nominal (Rp)" value={amount} onChange={setAmount} />}
-        <DayField label="Jatuh tempo tanggal" value={dueDay} onChange={setDueDay} />
+        {bill.kind !== "card_statement" && <MoneyField label={t.bills.amount} value={amount} onChange={setAmount} />}
+        <DayField label={t.bills.dueDay} value={dueDay} onChange={setDueDay} />
         {error && <div className="field-error" role="alert">{error}</div>}
-        <button className="primary-btn" type="submit" disabled={busy || !name.trim()}>{busy ? "Menyimpan" : "Simpan"}</button>
+        <button className="primary-btn" type="submit" disabled={busy || !name.trim()}>{busy ? t.common.saving : t.common.save}</button>
         {confirm ? (
           <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-            <span style={{ flex: 1, fontSize: 14 }}>Hentikan {bill.name}? Pembayaran lama tetap tercatat.</span>
-            <button type="button" className="chip" onClick={() => setConfirm(false)}>Batal</button>
+            <span style={{ flex: 1, fontSize: 14 }}>{t.bills.confirmStop(bill.name)}</span>
+            <button type="button" className="chip" onClick={() => setConfirm(false)}>{t.common.cancel}</button>
             <button type="button" className="chip" style={{ background: "var(--rose)", color: "var(--on-pastel)" }}
-              onClick={() => send({ archived: true }, `${bill.name} dihentikan`)} disabled={busy}>Hentikan</button>
+              onClick={() => send({ archived: true }, t.bills.stopped(bill.name))} disabled={busy}>{t.bills.stop}</button>
           </div>
         ) : (
-          <button type="button" className="link-btn" style={{ alignSelf: "center", color: "var(--out-ink)" }} onClick={() => setConfirm(true)}>Hentikan tagihan</button>
+          <button type="button" className="link-btn" style={{ alignSelf: "center", color: "var(--out-ink)" }} onClick={() => setConfirm(true)}>{t.bills.stopBill}</button>
         )}
       </form>
     </Sheet>

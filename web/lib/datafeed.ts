@@ -1,5 +1,6 @@
 import type { Occurrence } from "./types";
-import { MONTHS, num, parseDate } from "./format";
+import { monthShort, num, parseDate } from "./format";
+import { tr } from "@/lib/i18n";
 
 export interface FeedLinks {
   /** What to paste into a calendar app's "subscribe from URL". */
@@ -41,8 +42,8 @@ export function upcomingTiles(occ: Occurrence[], today: string, n = 3): DateTile
     .slice(0, n)
     .map((o) => {
       const d = parseDate(o.due_date);
-      const amount = o.estimate && o.amount === 0 ? "menyusul" : `${o.estimate ? "±" : ""}Rp${num(o.amount)}`;
-      return { key: `${o.bill_id}-${o.due_date}`, day: d.getDate(), month: MONTHS[d.getMonth()], name: o.name, amount };
+      const amount = o.estimate && o.amount === 0 ? tr().ledger.later : `${o.estimate ? "±" : ""}Rp${num(o.amount)}`;
+      return { key: `${o.bill_id}-${o.due_date}`, day: d.getDate(), month: monthShort(d.getMonth()), name: o.name, amount };
     });
 }
 
@@ -58,9 +59,10 @@ export function csvQuery(range: CsvRange, today: string): string {
 /** "baru saja", "35 menit lalu", "3 jam lalu", "2 hari lalu". */
 export function agoText(iso: string, now: Date): string {
   const min = Math.max(0, Math.floor((now.getTime() - new Date(iso).getTime()) / 60000));
-  if (min < 2) return "baru saja";
-  if (min < 60) return `${min} menit lalu`;
+  const t = tr().libm;
+  if (min < 2) return t.justNow;
+  if (min < 60) return t.minAgo(min);
   const h = Math.floor(min / 60);
-  if (h < 24) return `${h} jam lalu`;
-  return `${Math.floor(h / 24)} hari lalu`;
+  if (h < 24) return t.hoursAgo(h);
+  return t.daysAgo(Math.floor(h / 24));
 }

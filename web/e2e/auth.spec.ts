@@ -1,4 +1,9 @@
 import { test, expect } from "@playwright/test";
+import { useLanguage } from "./fixtures";
+
+test.beforeEach(async ({ page, baseURL }) => {
+  await useLanguage(page, "id", baseURL!);
+});
 
 test("signed-out visitor is sent to login", async ({ page }) => {
   await page.goto("/");

@@ -1,4 +1,5 @@
-import { MONTHS, num, parseDate } from "./format";
+import { monthShort, num, parseDate } from "./format";
+import { tr } from "@/lib/i18n";
 
 export const SPLIT_CHOICES = [3, 6, 12] as const;
 export const SPLIT_MIN = 2;
@@ -13,7 +14,7 @@ export function sliceAmounts(amount: number, count: number): number[] {
 function monthLabel(date: string, add: number): string {
   const d = parseDate(date);
   const m = new Date(d.getFullYear(), d.getMonth() + add, 1);
-  return `${MONTHS[m.getMonth()]} ${m.getFullYear()}`;
+  return `${monthShort(m.getMonth())} ${m.getFullYear()}`;
 }
 
 /** Digits typed into a rupiah field, as a number (0 when empty). */
@@ -31,19 +32,20 @@ export function splitSummary(amount: number, count: number, date: string, monthl
   if (count < SPLIT_MIN || amount < count) return null;
   const slices = sliceAmounts(amount, count);
   const base = slices[0];
-  const when = `${monthLabel(date, 0)} sampai ${monthLabel(date, count - 1)}`;
-  const feeText = fee > 0 ? `biaya admin Rp${num(fee)} di bulan pertama` : null;
+  const t = tr().libi;
+  const when = t.range(monthLabel(date, 0), monthLabel(date, count - 1));
+  const feeText = fee > 0 ? t.fee(num(fee)) : null;
   if (monthly > 0 && monthly < base) {
-    return { line: `Tagihan per bulan minimal Rp${num(base)}, itu pokoknya saja.`, note: null, tooLow: true };
+    return { line: t.tooLow(num(base)), note: null, tooLow: true };
   }
   const interest = monthly > 0 ? monthly - base : 0;
   if (interest === 0) {
-    const tail = slices[count - 1] !== base ? ` (terakhir Rp${num(slices[count - 1])})` : "";
-    return { line: `Rp${num(base)} per bulan${tail}, ${when}`, note: ["Tanpa bunga", feeText].filter(Boolean).join(", ") + ".", tooLow: false };
+    const tail = slices[count - 1] !== base ? t.last(num(slices[count - 1])) : "";
+    return { line: t.perMonth(num(base), tail, when), note: [t.noInterest, feeText].filter(Boolean).join(", ") + ".", tooLow: false };
   }
   return {
-    line: `Rp${num(monthly)} per bulan, ${when}`,
-    note: [`Pokok ${num(base)} + bunga ${num(interest)}`, `total bunga Rp${num(interest * count)}`, feeText].filter(Boolean).join(", ") + ".",
+    line: t.perMonth(num(monthly), "", when),
+    note: [t.principal(num(base), num(interest)), t.totalInterest(num(interest * count)), feeText].filter(Boolean).join(", ") + ".",
     tooLow: false,
   };
 }

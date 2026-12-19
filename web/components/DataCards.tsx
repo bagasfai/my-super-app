@@ -7,11 +7,13 @@ import type { BillsFeed } from "@/lib/types";
 import { keys, useBills, useBillsFeed } from "@/lib/queries";
 import { toISODate } from "@/lib/format";
 import { agoText, csvQuery, feedLinks, isPrivateHost, upcomingTiles, type CsvRange } from "@/lib/datafeed";
+import { useT } from "@/lib/i18n";
 
 const noSubscribe = () => () => {};
 
 /** Jadwal tagihan sebagai kalender langganan (Google Calendar, Kalender iPhone). */
 export function CalendarFeedSection({ onToast }: { onToast: (msg: string) => void }) {
+  const t = useT();
   const qc = useQueryClient();
   const feedQ = useBillsFeed();
   const bills = useBills().data;
@@ -34,7 +36,7 @@ export function CalendarFeedSection({ onToast }: { onToast: (msg: string) => voi
       setConfirm(null);
       onToast(done);
     } catch (e) {
-      setErr(e instanceof ApiError ? e.message : "Gagal. Coba lagi.");
+      setErr(e instanceof ApiError ? e.message : t.data.failed);
     } finally {
       setBusy(false);
     }
@@ -44,30 +46,29 @@ export function CalendarFeedSection({ onToast }: { onToast: (msg: string) => voi
     if (!links) return;
     try {
       await navigator.clipboard.writeText(links.https);
-      onToast("Link disalin");
+      onToast(t.data.copied);
     } catch {
-      setErr("Browser menolak menyalin. Tekan lama link-nya lalu salin manual.");
+      setErr(t.data.copyBlocked);
     }
   }
 
   return (
-    <section id="kalender" aria-labelledby="h-cal" style={{ marginTop: 22, scrollMarginTop: 24 }}>
+    <section id="calendar" aria-labelledby="h-cal" style={{ marginTop: 22, scrollMarginTop: 24 }}>
       <div className="quick-head">
-        <h2 id="h-cal">Kalender tagihan</h2>
+        <h2 id="h-cal">{t.data.calTitle}</h2>
       </div>
       <p className="set-note">
-        Jatuh tempo semua tagihan muncul di Google Calendar atau Kalender iPhone, dan ikut berubah kalau tagihannya diubah di sini.
-        Yang sudah lunas diberi tanda ✓.
+        {t.data.calNote}
       </p>
 
       {tiles.length > 0 && (
-        <ol className="cal-tiles" aria-label="Contoh yang akan muncul di kalender">
-          {tiles.map((t) => (
-            <li key={t.key} className="cal-tile">
-              <span className="cal-tile-month">{t.month}</span>
-              <span className="cal-tile-day disp tn">{t.day}</span>
-              <span className="cal-tile-name">{t.name}</span>
-              <span className="cal-tile-amt tn">{t.amount}</span>
+        <ol className="cal-tiles" aria-label={t.data.tilesAria}>
+          {tiles.map((tl) => (
+            <li key={tl.key} className="cal-tile">
+              <span className="cal-tile-month">{tl.month}</span>
+              <span className="cal-tile-day disp tn">{tl.day}</span>
+              <span className="cal-tile-name">{tl.name}</span>
+              <span className="cal-tile-amt tn">{tl.amount}</span>
             </li>
           ))}
         </ol>
@@ -75,8 +76,8 @@ export function CalendarFeedSection({ onToast }: { onToast: (msg: string) => voi
 
       {feedQ.isSuccess && !feed?.path && (
         <div className="empty">
-          <p>Belum ada link kalender. Link-nya rahasia: siapa pun yang punya bisa melihat jadwal tagihanmu, tapi tidak bisa mengubah apa-apa.</p>
-          <button disabled={busy} onClick={() => run("POST", "Link kalender dibuat")}>Buat link kalender</button>
+          <p>{t.data.noLink}</p>
+          <button disabled={busy} onClick={() => run("POST", t.data.linkMade)}>{t.data.makeLink}</button>
         </div>
       )}
 
@@ -84,45 +85,44 @@ export function CalendarFeedSection({ onToast }: { onToast: (msg: string) => voi
         <div className="cal-box">
           {local && (
             <p className="cal-warn" role="note">
-              Aplikasinya masih jalan di laptop ({new URL(origin!).host}), jadi Google Calendar dan HP belum bisa mengambil link ini.
-              Setelah aplikasinya online, buka halaman ini dari alamat barunya dan pakai link dari sana.
+              {t.data.local(new URL(origin!).host)}
             </p>
           )}
           <label className="field-label">
-            Link kalender
+            {t.data.link}
             <span className="cal-url">
               <input className="field tn" readOnly value={links.https} onFocus={(e) => e.currentTarget.select()} aria-describedby="cal-fetched" />
-              <button className="chip" onClick={copy}>Salin</button>
+              <button className="chip" onClick={copy}>{t.data.copy}</button>
             </span>
           </label>
           <div className="cal-add">
-            <a className="pill-btn" href={links.google} target="_blank" rel="noreferrer">Tambah ke Google Calendar</a>
-            <a className="pill-btn" href={links.webcal}>Tambah ke Kalender iPhone</a>
+            <a className="pill-btn" href={links.google} target="_blank" rel="noreferrer">{t.data.toGoogle}</a>
+            <a className="pill-btn" href={links.webcal}>{t.data.toIphone}</a>
           </div>
           <p id="cal-fetched" className="field-hint">
             {feed.last_fetched_at && origin
-              ? `Terakhir diambil kalender ${agoText(feed.last_fetched_at, new Date())}. Google Calendar memperbarui kira-kira tiap 12–24 jam, iPhone sesuai setelan Ambil Data.`
-              : "Belum pernah diambil kalender mana pun."}
+              ? t.data.fetched(agoText(feed.last_fetched_at, new Date()))
+              : t.data.never}
           </p>
 
           {confirm === null && (
             <div className="cal-manage">
-              <button className="link-btn" onClick={() => setConfirm("rotate")}>Ganti link</button>
-              <button className="link-btn tf-danger" onClick={() => setConfirm("off")}>Matikan link</button>
+              <button className="link-btn" onClick={() => setConfirm("rotate")}>{t.data.rotate}</button>
+              <button className="link-btn tf-danger" onClick={() => setConfirm("off")}>{t.data.off}</button>
             </div>
           )}
           {confirm && (
-            <div className="cal-confirm" role="group" aria-label="Konfirmasi">
+            <div className="cal-confirm" role="group" aria-label={t.data.confirm}>
               <p>
                 {confirm === "rotate"
-                  ? "Link lama langsung berhenti jalan. Kalender yang sudah langganan perlu ditambahkan lagi pakai link baru."
-                  : "Kalender yang sudah langganan berhenti dapat jadwal baru. Kamu bisa buat link lagi kapan saja."}
+                  ? t.data.rotateWarn
+                  : t.data.offWarn}
               </p>
               <div className="cal-confirm-row">
-                <button className="ghost-btn" disabled={busy} onClick={() => setConfirm(null)}>Batal</button>
+                <button className="ghost-btn" disabled={busy} onClick={() => setConfirm(null)}>{t.common.cancel}</button>
                 <button className="ghost-btn tf-danger" disabled={busy}
-                  onClick={() => (confirm === "rotate" ? run("POST", "Link baru dibuat") : run("DELETE", "Link kalender dimatikan"))}>
-                  {confirm === "rotate" ? "Ganti link" : "Matikan link"}
+                  onClick={() => (confirm === "rotate" ? run("POST", t.data.newLink) : run("DELETE", t.data.linkOff))}>
+                  {confirm === "rotate" ? t.data.rotate : t.data.off}
                 </button>
               </div>
             </div>
@@ -136,45 +136,42 @@ export function CalendarFeedSection({ onToast }: { onToast: (msg: string) => voi
   );
 }
 
-const RANGES: { id: CsvRange; label: string }[] = [
-  { id: "all", label: "Semua" },
-  { id: "this-year", label: "Tahun ini" },
-  { id: "last-year", label: "Tahun lalu" },
-];
+const RANGES: CsvRange[] = ["all", "this-year", "last-year"];
 
 /** Unduh semua data: zip lengkap untuk cadangan, atau transaksi saja untuk dibuka di Excel/Sheets. */
 export function BackupSection() {
+  const t = useT();
   const [range, setRange] = useState<CsvRange>("all");
   const today = useSyncExternalStore(noSubscribe, () => toISODate(new Date()), () => null);
 
   return (
     <section aria-labelledby="h-backup" style={{ marginTop: 22 }}>
       <div className="quick-head">
-        <h2 id="h-backup">Backup data</h2>
+        <h2 id="h-backup">{t.data.backup}</h2>
       </div>
       <p className="set-note">
-        Simpan salinan semua datamu sebagai file CSV: akun, transaksi, kategori, tag, anggaran, tagihan, cicilan, tabungan, acara, dan aturan.
+        {t.data.backupNote}
       </p>
       <div className="backup">
         <div className="backup-item">
           <div>
-            <h3>Backup lengkap</h3>
-            <p>File .zip berisi satu CSV per jenis data, plus transaksi.csv yang gampang dibaca.</p>
+            <h3>{t.data.full}</h3>
+            <p>{t.data.fullNote}</p>
           </div>
-          <a className="primary-btn backup-btn" href="/api/v1/finance/export/backup.zip" download>Download backup</a>
+          <a className="primary-btn backup-btn" href="/api/v1/finance/export/backup.zip" download>{t.data.downloadBackup}</a>
         </div>
         <div className="backup-item">
           <div>
-            <h3>Transaksi saja</h3>
-            <p>Satu file CSV untuk dibuka di Excel atau Google Sheets.</p>
-            <div className="tf-opts" role="group" aria-label="Rentang tanggal" style={{ marginTop: 10 }}>
+            <h3>{t.data.txnOnly}</h3>
+            <p>{t.data.txnNote}</p>
+            <div className="tf-opts" role="group" aria-label={t.data.range} style={{ marginTop: 10 }}>
               {RANGES.map((r) => (
-                <button key={r.id} className="chip" aria-pressed={range === r.id} onClick={() => setRange(r.id)}>{r.label}</button>
+                <button key={r} className="chip" aria-pressed={range === r} onClick={() => setRange(r)}>{t.data.ranges[r]}</button>
               ))}
             </div>
           </div>
           <a className="pill-btn backup-btn" href={`/api/v1/finance/export/transactions.csv${today ? csvQuery(range, today) : ""}`} download>
-            Download CSV
+            {t.data.downloadCsv}
           </a>
         </div>
       </div>

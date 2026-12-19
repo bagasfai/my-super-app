@@ -21,10 +21,13 @@ import { SyncPill, SyncSheet } from "@/components/SyncPill";
 import { isOffline } from "@/lib/net";
 import { enqueue } from "@/lib/outbox";
 import { useOffline, useOutbox } from "@/lib/sync";
+import { Loading, SkelCards, SkelChips, SkelHero, SkelRows } from "@/components/Skeleton";
+import { useT } from "@/lib/i18n";
 
 const noSubscribe = () => () => {};
 
-export default function TransaksiPage() {
+export default function TransactionsPage() {
+  const t = useT();
   const qc = useQueryClient();
   const [around, setAround] = useState<string | null>(null);
   const [sheet, setSheet] = useState<null | { mode: "new"; template?: Suggestion } | { mode: "open"; txn: Txn }>(null);
@@ -108,7 +111,7 @@ export default function TransaksiPage() {
         key, path: "/finance/transactions", body, amount, kind: sg.kind, txn_date: today, label: sg.note ?? sg.name,
         account_name: acc.name, category_id: sg.category_id, category_name: c?.name ?? null, category_color: c?.color ?? null,
       });
-      setToast({ text: `${sg.name} Rp${num(sg.default_amount!)} disimpan di HP, dikirim begitu ada sinyal` });
+      setToast({ text: t.home.queued(sg.name, num(sg.default_amount!)) });
     };
     if (isOffline()) {
       queue();
@@ -119,11 +122,11 @@ export default function TransaksiPage() {
       const res = await api<{ transaction: Txn }>("/finance/transactions", { method: "POST", idempotencyKey: key, body });
       const id = res.transaction.id;
       setToast({
-        text: `${sg.name} Rp${num(sg.default_amount)} dicatat`,
+        text: t.home.recorded(sg.name, num(sg.default_amount)),
         undo: async () => {
           try {
             await api(`/finance/transactions/${id}`, { method: "DELETE" });
-            setToast({ text: `${sg.name} dibatalkan` });
+            setToast({ text: t.home.undone(sg.name) });
           } catch (e) {
             setToast({ text: e instanceof ApiError ? e.message : String(e) });
           }
@@ -140,7 +143,7 @@ export default function TransaksiPage() {
   };
 
   const h = home.data;
-  const fromShortcut = useRef(typeof window !== "undefined" && new URLSearchParams(window.location.search).has("catat"));
+  const fromShortcut = useRef(typeof window !== "undefined" && (new URLSearchParams(window.location.search).has("add") || new URLSearchParams(window.location.search).has("catat")));
   useEffect(() => {
     if (!fromShortcut.current || !h?.has_accounts) return;
     fromShortcut.current = false;
@@ -156,7 +159,7 @@ export default function TransaksiPage() {
   };
 
   return (
-    <main className="screen" data-page="transaksi">
+    <main className="screen" data-page="transactions">
       <header className="topbar">
         <div className="topbar-date">{h ? longToday(today) : " "}</div>
         <SyncPill />
@@ -166,12 +169,13 @@ export default function TransaksiPage() {
       {error && error.status !== 401 && !(offline && error.status === 0) && (
         <div className="banner-error" role="alert">
           <span style={{ flex: 1 }}>{error.message}</span>
-          <button className="chip" onClick={retry}>Coba lagi</button>
+          <button className="chip" onClick={retry}>{t.common.retry}</button>
         </div>
       )}
 
       <div className="desk">
         <div className="desk-aside">
+          {!h && !error && <Loading><SkelHero /><SkelChips /><SkelCards n={1} head={false} /></Loading>}
           {h && <SafeHeader s={h.safe_to_spend} />}
 
           {h && h.has_accounts && (
@@ -180,8 +184,8 @@ export default function TransaksiPage() {
 
           {h && !h.has_accounts && (
             <div className="empty">
-              <p>Tambah akun dulu (tunai, bank, e-wallet) beserta saldonya, baru bisa mulai mencatat.</p>
-              <Link href="/wallet">Tambah akun</Link>
+              <p>{t.home.needAccount}</p>
+              <Link href="/wallet">{t.home.addAccount}</Link>
             </div>
           )}
 
@@ -191,6 +195,7 @@ export default function TransaksiPage() {
 
         </div>
         <div className="desk-main">
+          {!h && !error && <Loading><SkelChips n={3} /><SkelRows n={8} /></Loading>}
           {h?.has_accounts && (
             <FilterBar filter={filter} onChange={setFilter} saved={savedFilters} totals={totals}
               loading={txq.isFetching && !txq.isFetchingNextPage} onOpenSheet={() => setFilterOpen(true)}
@@ -199,20 +204,21 @@ export default function TransaksiPage() {
 
           {h && shownPeriod && txq.isSuccess && txns.length === 0 && h.has_accounts && !filtering && (
             <p style={{ margin: "24px 20px", fontSize: 14, color: "var(--muted)" }}>
-              {shownPeriod.is_current ? "Belum ada transaksi di periode ini. Tekan + untuk mencatat yang pertama." : "Tidak ada transaksi di periode ini."}
+              {shownPeriod.is_current ? t.home.emptyCurrent : t.home.emptyPast}
             </p>
           )}
 
+          {h?.has_accounts && txq.isPending && <Loading><SkelRows n={6} head={false} /></Loading>}
           {h && <Ledger txns={txns} pending={pending} today={today} icons={icons}
-            onOpen={(t) => setSheet({ mode: "open", txn: t })} onOpenPending={() => setQueueOpen(true)} />}
+            onOpen={(txn) => setSheet({ mode: "open", txn })} onOpenPending={() => setQueueOpen(true)} />}
           <div ref={sentinel} aria-hidden="true" />
-          {isFetchingNextPage && <p style={{ textAlign: "center", fontSize: 13, color: "var(--muted)" }}>Memuat…</p>}
+          {isFetchingNextPage && <p style={{ textAlign: "center", fontSize: 13, color: "var(--muted)" }}>{t.home.loadingMore}</p>}
         </div>
       </div>
 
 
       {h?.has_accounts && (
-        <button className="fab" aria-label="Catat transaksi" onClick={() => setSheet({ mode: "new" })}><Plus /></button>
+        <button className="fab" aria-label={t.home.addTxn} onClick={() => setSheet({ mode: "new" })}><Plus /></button>
       )}
 
       {sheet && h && accountsQ.data && categoriesQ.data && (
@@ -240,7 +246,7 @@ export default function TransaksiPage() {
       {queueOpen && <SyncSheet offline={offline} items={outbox} onClose={() => setQueueOpen(false)} />}
       {toast && (
         <Toast text={toast.text} onDone={() => setToast(null)}
-          action={toast.undo ? { label: "Batal", onClick: toast.undo } : undefined} />
+          action={toast.undo ? { label: t.home.undo, onClick: toast.undo } : undefined} />
       )}
     </main>
   );

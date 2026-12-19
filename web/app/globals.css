@@ -29,6 +29,7 @@
   --disabled: rgba(58, 35, 80, 0.25);
   --glow: rgba(201, 182, 255, 0.5);
   --focus: #7b5ce0;
+  --bone: rgba(122, 61, 192, 0.08);
 
   --font-text: var(--font-hanken), system-ui, sans-serif;
   --font-disp: var(--font-bricolage), system-ui, sans-serif;
@@ -56,6 +57,7 @@
   --glass: rgba(255, 255, 255, 0.06);
   --disabled: rgba(246, 238, 255, 0.25);
   --glow: rgba(142, 230, 226, 0.3);
+  --bone: var(--field);
   color-scheme: dark;
 }
 
@@ -513,8 +515,10 @@ button:focus-visible, input:focus-visible, a:focus-visible, select:focus-visible
   .desk-aside .quick-head, .desk-aside .quick-row { padding-left: 0; padding-right: 0; }
   .desk-aside .quick-row { flex-wrap: wrap; overflow: visible; }
 }
+.lang-row { padding: 0 20px; max-width: 420px; }
 .set-note { margin: 0 20px 10px; font-size: 13px; color: var(--muted); line-height: 1.45; max-width: 60ch; }
 @media (min-width: 1024px) {
+  .desk-aside .lang-row { padding: 0; }
   .desk-aside .set-note, .desk-main .set-note, .desk-main .quick-head { margin-left: 0; margin-right: 0; padding-left: 0; padding-right: 0; }
   .desk-main .empty { margin-left: 0; margin-right: 0; }
 }
@@ -951,3 +955,76 @@ button:focus-visible, input:focus-visible, a:focus-visible, select:focus-visible
   .fire-sec:first-child { padding-top: 6px; }
   .fire-link { margin-left: 0; margin-right: 0; }
 }
+
+/* Loading placeholders: field-coloured bones under one slow pastel sheen that sweeps the whole screen,
+   so the shapes read as one surface waking up rather than many blinking boxes. */
+.skel { display: flex; flex-direction: column; gap: 18px; padding-top: 14px; }
+.bone {
+  display: block; flex: none; max-width: 100%;
+  background: linear-gradient(100deg, var(--bone) 0%, var(--bone) 38%, var(--glow) 50%, var(--bone) 62%, var(--bone) 100%);
+  background-size: 300vw 100%; background-attachment: fixed;
+  animation: sheen 1.8s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+@keyframes sheen { from { background-position: 100vw 0; } to { background-position: -200vw 0; } }
+@media (prefers-reduced-motion: reduce) { .bone { animation: none; background: var(--bone); } }
+.skel-hero { padding: 0 20px; display: flex; flex-direction: column; }
+.skel-meter { margin-top: 18px; display: flex; flex-direction: column; gap: 8px; }
+.skel-head { display: flex; justify-content: space-between; align-items: center; padding: 0 20px 10px; }
+.skel-row { display: flex; align-items: center; gap: 12px; padding: 10px 20px; }
+.skel-row-body { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.skel-cards { display: flex; flex-direction: column; gap: 6px; }
+.skel-cards .skel-head { padding-bottom: 4px; }
+.skel-card { margin: 0 14px; padding: 12px 14px; border-radius: 16px; border: 1.5px solid var(--hair); display: flex; flex-direction: column; justify-content: center; }
+.skel-chart { padding: 0 20px; }
+.skel-bars { margin-top: 14px; height: 110px; display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; align-items: end; }
+.skel-chips { display: flex; gap: 8px; padding: 0 20px; overflow: hidden; }
+@media (min-width: 1024px) {
+  .desk-aside :is(.skel-hero, .skel-head, .skel-row, .skel-chart, .skel-chips) { padding-left: 0; padding-right: 0; }
+  .desk-aside .skel-card { margin-left: 0; margin-right: 0; }
+}
+
+/* Kategori: management list and the editor sheet. The preview badge at the top of the sheet is the
+   one live piece: it takes the picked colour and icon so the choice is seen before it is saved. */
+.cat-side { padding: 14px 20px 0; }
+.cat-count { margin-left: 6px; font-size: 12px; color: var(--muted); font-weight: 700; }
+.cat-add { margin-top: 14px; width: 100%; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 15px; }
+.cat-list { list-style: none; margin: 8px 0 0; padding: 0; }
+.cat-item[data-group] { margin: 6px 0; }
+.catm-row { min-height: 60px; color: var(--ink); }
+.catm-row .row-body > svg { color: var(--muted); }
+.catm-row[data-off="true"] .row-badge { opacity: 0.55; }
+.cat-kids { list-style: none; margin: 0 0 0 38px; padding: 0 0 0 12px; border-left: 2px solid var(--hair); }
+.cat-kid { min-height: 52px; padding-left: 12px; }
+.cat-kid .row-badge { width: 32px; height: 32px; border-radius: 10px; }
+.cat-kid .row-badge svg { width: 16px; height: 16px; }
+.cat-addkid { margin: 2px 0 6px 82px; }
+.cat-archived { margin: 18px 20px 0; }
+.cat-archived .cat-list { margin-left: -20px; margin-right: -20px; }
+
+.cat-preview { display: flex; align-items: center; gap: 14px; padding: 4px 0 2px; }
+.cat-preview-badge {
+  width: 64px; height: 64px; border-radius: 20px; flex: none; color: var(--on-pastel);
+  display: flex; align-items: center; justify-content: center; transition: background-color 0.25s ease;
+}
+.cat-preview-badge svg { animation: pop 0.25s cubic-bezier(0.2, 0.8, 0.2, 1); }
+@keyframes pop { from { transform: scale(0.7); opacity: 0.4; } to { transform: scale(1); opacity: 1; } }
+.cat-preview-text { min-width: 0; }
+.cat-preview-text b { display: block; font-size: 18px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cat-preview-text small { display: block; font-size: 13px; color: var(--muted); margin-top: 2px; }
+.icon-now { color: var(--ink); font-weight: 700; }
+.icon-grid { display: flex; flex-direction: column; gap: 12px; padding: 10px; border-radius: 16px; background: var(--field); max-height: 300px; overflow-y: auto; }
+.icon-group-label { display: block; font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 6px; }
+.icon-cells { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 4px; }
+.icon-cell {
+  height: 44px; border: 0; border-radius: 12px; background: transparent; color: var(--ink);
+  display: flex; align-items: center; justify-content: center; padding: 0;
+}
+.icon-cell:hover { background: var(--glass); }
+.icon-cell[aria-checked="true"] { color: var(--on-pastel); box-shadow: inset 0 0 0 2px var(--on-pastel); }
+@media (prefers-reduced-motion: reduce) { .cat-preview-badge { transition: none; } .cat-preview-badge svg { animation: none; } }
+@media (min-width: 1024px) {
+  .cat-side { padding: 0; }
+  .cat-archived { margin-left: 0; margin-right: 0; }
+  .icon-grid { max-height: 340px; }
+}
+.pick-badge { width: 28px; height: 28px; border-radius: 9px; flex: none; color: var(--on-pastel); display: flex; align-items: center; justify-content: center; }

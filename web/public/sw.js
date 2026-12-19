@@ -2,11 +2,11 @@
 // Pages and API reads go to the network first and fall back to the copy saved last time.
 // Writes are never cached here; the app queues them itself (lib/outbox.ts).
 
-const VERSION = "v1";
+const VERSION = "v2";
 const STATIC = `static-${VERSION}`;
 const PAGES = `pages-${VERSION}`;
 const API = `api-${VERSION}`;
-const SHELL = ["/", "/anggaran", "/wallet", "/tagihan", "/tabungan", "/laporan", "/atur", "/login"];
+const SHELL = ["/", "/budget", "/wallet", "/bills", "/savings", "/reports", "/settings", "/category", "/retirement", "/login"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(

@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { dayLabel, dayShort, daysBetween, longToday, num, parseDate, periodLabel, signed, toISODate } from "./format";
+import { setLang } from "./i18n/lang";
 
 describe("num", () => {
   it.each([
@@ -44,5 +45,23 @@ describe("dates", () => {
   it("formats headers", () => {
     expect(longToday("2026-12-11")).toBe("Jumat, 11 Desember");
     expect(periodLabel("2026-11-30", "2026-12-27")).toBe("30 Nov – 27 Des");
+  });
+});
+
+describe("in English", () => {
+  beforeEach(() => setLang("en"));
+  afterEach(() => setLang("id"));
+
+  it("groups thousands with commas", () => {
+    expect(num(1234567)).toBe("1,234,567");
+    expect(signed(-25000)).toBe("−25,000");
+  });
+
+  it("puts the month before the day", () => {
+    expect(dayLabel("2026-12-11", "2026-12-11")).toBe("Today");
+    expect(dayLabel("2026-12-10", "2026-12-11")).toBe("Yesterday, Thursday Dec 10");
+    expect(dayShort("2026-11-30", "2026-12-11")).toBe("Nov 30");
+    expect(longToday("2026-12-11")).toBe("Friday, December 11");
+    expect(periodLabel("2026-11-30", "2026-12-27")).toBe("Nov 30 – Dec 27");
   });
 });

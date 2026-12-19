@@ -1,4 +1,5 @@
 import { markReachable } from "./net";
+import { currentLang, tr } from "@/lib/i18n";
 
 export class ApiError extends Error {
   constructor(
@@ -14,7 +15,7 @@ export class ApiError extends Error {
 type Options = { method?: string; body?: unknown; idempotencyKey?: string; signal?: AbortSignal };
 
 export async function api<T>(path: string, opts: Options = {}): Promise<T> {
-  const headers: Record<string, string> = {};
+  const headers: Record<string, string> = { "Accept-Language": currentLang() };
   if (opts.body !== undefined) headers["Content-Type"] = "application/json";
   if (opts.idempotencyKey) headers["Idempotency-Key"] = opts.idempotencyKey;
   let res: Response;
@@ -29,7 +30,7 @@ export async function api<T>(path: string, opts: Options = {}): Promise<T> {
   } catch (e) {
     if ((e as Error).name === "AbortError") throw e;
     markReachable(false);
-    throw new ApiError(0, "offline", "Tidak tersambung ke server. Cek koneksi, lalu coba lagi.");
+    throw new ApiError(0, "offline", tr().common.offline);
   }
   markReachable(res.headers.get("X-Offline-Cache") === null);
   if (res.status === 401 && typeof window !== "undefined" && !path.startsWith("/auth/")) {
@@ -39,7 +40,7 @@ export async function api<T>(path: string, opts: Options = {}): Promise<T> {
   const data = await res.json().catch(() => null);
   if (!res.ok) {
     const err = data?.error ?? {};
-    throw new ApiError(res.status, err.code ?? "unknown", err.message ?? "Server bermasalah. Coba lagi sebentar.", err.fields ?? {});
+    throw new ApiError(res.status, err.code ?? "unknown", err.message ?? tr().common.serverError, err.fields ?? {});
   }
   return data as T;
 }

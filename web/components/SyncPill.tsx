@@ -6,16 +6,19 @@ import { requestSync, useOffline, useOutbox } from "@/lib/sync";
 import { dayLabel, num, signed, toISODate } from "@/lib/format";
 import { CloudOff, Sync } from "./Icons";
 import { Sheet } from "./Sheet";
+import { tr, useT } from "@/lib/i18n";
 
 export function pillText(offline: boolean, items: OutboxItem[]): string | null {
   const failed = items.filter((x) => x.status === "failed").length;
   const waiting = items.length - failed;
-  if (failed) return `${failed} gagal terkirim`;
-  if (waiting) return offline ? `${waiting} belum terkirim` : `Mengirim ${waiting}`;
-  return offline ? "Offline" : null;
+  const t = tr().sync;
+  if (failed) return t.failed(failed);
+  if (waiting) return offline ? t.waiting(waiting) : t.sending(waiting);
+  return offline ? t.offline : null;
 }
 
 export function SyncPill() {
+  const t = useT();
   const offline = useOffline();
   const items = useOutbox();
   const [open, setOpen] = useState(false);
@@ -25,7 +28,7 @@ export function SyncPill() {
   const tone = failed ? "sync-pill sync-failed" : offline ? "sync-pill sync-offline" : "sync-pill sync-busy";
   return (
     <>
-      <button className={tone} onClick={() => setOpen(true)} aria-label={`${text}. Lihat antrean`}>
+      <button className={tone} onClick={() => setOpen(true)} aria-label={t.sync.openQueue(text)}>
         {offline && !failed ? <CloudOff /> : <Sync />}
         <span>{text}</span>
       </button>
@@ -35,17 +38,18 @@ export function SyncPill() {
 }
 
 export function SyncSheet({ offline, items, onClose }: { offline: boolean; items: OutboxItem[]; onClose: () => void }) {
+  const t = useT();
   const today = toISODate(new Date());
   const failed = items.filter((x) => x.status === "failed");
   const lead = items.length === 0
-    ? "Tidak ada sinyal. Transaksi yang dicatat sekarang disimpan di HP dulu, lalu dikirim otomatis begitu tersambung."
+    ? t.sync.leadEmpty
     : failed.length
-      ? `Server menolak ${failed.length} transaksi. Baca alasannya, lalu hapus atau coba kirim lagi.`
+      ? t.sync.leadFailed(failed.length)
       : offline
-        ? "Tersimpan di HP ini. Dikirim otomatis begitu ada sinyal, urut sesuai waktu dicatat."
-        : "Lagi dikirim ke server.";
+        ? t.sync.leadOffline
+        : t.sync.leadSending;
   return (
-    <Sheet title="Antrean kirim" onClose={onClose}>
+    <Sheet title={t.sync.title} onClose={onClose}>
       <p className="sync-lead">{lead}</p>
       {items.length > 0 && (
         <ul className="sync-list">
@@ -56,7 +60,7 @@ export function SyncSheet({ offline, items, onClose }: { offline: boolean; items
                 <div className="row-sub">
                   {dayLabel(x.txn_date, today)}, {x.account_name}
                   <span className={x.status === "failed" ? "row-wait is-failed" : "row-wait"}>
-                    {x.status === "failed" ? "ditolak" : "menunggu"}
+                    {x.status === "failed" ? t.sync.refused : t.sync.waitingTag}
                   </span>
                 </div>
                 {x.error && <div className="field-error">{x.error}</div>}
@@ -64,7 +68,7 @@ export function SyncSheet({ offline, items, onClose }: { offline: boolean; items
               <div className="sync-item-end">
                 <div className="row-amt tn">{signed(x.amount)}</div>
                 {x.status === "failed" && (
-                  <button className="link-btn" onClick={() => discard(x.key)} aria-label={`Hapus ${x.label} Rp${num(x.amount)}`}>Hapus</button>
+                  <button className="link-btn" onClick={() => discard(x.key)} aria-label={t.sync.deleteItem(x.label, num(x.amount))}>{t.common.delete}</button>
                 )}
               </div>
             </li>
@@ -74,7 +78,7 @@ export function SyncSheet({ offline, items, onClose }: { offline: boolean; items
       {items.length > 0 && (
         <button className="sync-send" disabled={offline && !failed.length}
           onClick={() => { retryFailed(); requestSync(); }}>
-          {offline && !failed.length ? "Menunggu sinyal" : failed.length ? "Coba kirim lagi" : "Kirim sekarang"}
+          {offline && !failed.length ? t.sync.waitSignal : failed.length ? t.sync.sendAgain : t.sync.sendNow}
         </button>
       )}
     </Sheet>
