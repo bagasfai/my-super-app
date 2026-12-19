@@ -69,7 +69,7 @@ export default function TagihanPage() {
               <h2 style={{ margin: 0, fontSize: 15, fontWeight: 600 }}>Masih harus dibayar sebelum gajian {shortDate(v.next_payday)}</h2>
               <div className="disp tn" style={{ marginTop: 2, display: "flex", alignItems: "baseline", gap: 4, letterSpacing: "-0.035em", lineHeight: 1 }}>
                 <span style={{ fontSize: 26, fontWeight: 700 }}>Rp</span>
-                <span style={{ fontSize: 56, fontWeight: 800 }}>{num(v.due_before_payday)}</span>
+                <span style={{ fontSize: "clamp(40px, 13vw, 56px)", fontWeight: 800 }}>{num(v.due_before_payday)}</span>
               </div>
               <Runway items={runway} today={v.today} payday={v.next_payday} />
               <p style={{ margin: "12px 0 0", fontSize: 14, lineHeight: 1.45, color: "var(--muted)" }}>

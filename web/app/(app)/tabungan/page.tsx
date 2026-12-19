@@ -82,7 +82,7 @@ export default function TabunganPage() {
                   {v.accounts.map((a) => (
                     <tr key={a.id}>
                       <th scope="row">{a.name}</th>
-                      <td className="tn">{num(a.balance)}</td>
+                      <td className="tn" data-neg={a.balance < 0}>{a.balance < 0 ? "−" : ""}{num(a.balance)}</td>
                       <td className="tn" data-neg={a.free < 0}>{a.free < 0 ? "−" : ""}{num(a.free)}</td>
                     </tr>
                   ))}

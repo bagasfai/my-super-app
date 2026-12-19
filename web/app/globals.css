@@ -455,7 +455,7 @@ button:focus-visible, input:focus-visible, a:focus-visible, select:focus-visible
   }
   .desk-aside::-webkit-scrollbar { display: none; }
   .desk-main { display: block; min-width: 0; padding-top: 6px; }
-  .desk-aside > section, .desk-aside > div, .desk-aside > figure { padding-left: 0 !important; padding-right: 0 !important; }
+  .desk-aside > section, .desk-aside > div:not(.empty), .desk-aside > figure { padding-left: 0 !important; padding-right: 0 !important; }
   .desk-aside .stick-head { position: static; background: none; backdrop-filter: none; -webkit-backdrop-filter: none; padding-left: 0 !important; padding-right: 0 !important; }
   .desk-aside .bill-list, .desk-aside .top-list { padding-left: 0; padding-right: 0; }
   .desk-aside .empty { margin-left: 0; margin-right: 0; }
@@ -463,6 +463,7 @@ button:focus-visible, input:focus-visible, a:focus-visible, select:focus-visible
   .desk-main .stick-head { border-radius: 16px; }
 
   .fab { bottom: 32px; right: 40px; }
+  .screen:has(.fab) .desk-main { padding-bottom: 96px; }
   .banner-error { margin-left: 0; margin-right: 0; }
 }
 
@@ -577,7 +578,7 @@ button:focus-visible, input:focus-visible, a:focus-visible, select:focus-visible
 
 .sv-hero { padding: 10px 20px 0; }
 .sv-hero h2 { margin: 0; font-size: 16px; font-weight: 600; }
-.sv-total { font-size: 52px; font-weight: 800; letter-spacing: -0.035em; line-height: 1.05; display: flex; align-items: baseline; gap: 4px; }
+.sv-total { font-size: clamp(38px, 12vw, 52px); font-weight: 800; letter-spacing: -0.035em; line-height: 1.05; display: flex; align-items: baseline; gap: 4px; }
 .sv-total span { font-size: 24px; font-weight: 700; }
 .sv-hero p { margin: 8px 0 0; font-size: 14px; color: var(--muted); line-height: 1.45; max-width: 46ch; }
 

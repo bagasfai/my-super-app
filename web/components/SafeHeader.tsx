@@ -29,7 +29,7 @@ export function SafeHeader({ s }: { s: SafeToSpend }) {
       </div>
       <div className="disp tn" style={{ marginTop: 2, display: "flex", alignItems: "baseline", gap: 4, color: over ? "var(--out-ink)" : "var(--ink)", letterSpacing: "-0.035em", lineHeight: 1 }}>
         <span style={{ fontSize: 28, fontWeight: 700 }}>{over ? "−" : ""}Rp</span>
-        <span style={{ fontSize: 64, fontWeight: 800 }}>{num(s.left_today)}</span>
+        <span style={{ fontSize: "clamp(44px, 15vw, 64px)", fontWeight: 800 }}>{num(s.left_today)}</span>
       </div>
       <div style={{ marginTop: 14, height: 18, display: "flex", gap: 3, overflow: "hidden" }} role="img" aria-label={`Terpakai ${pct} persen dari jatah hari ini`}>
         {counted.map((x, i) => (

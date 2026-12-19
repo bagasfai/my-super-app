@@ -79,7 +79,7 @@ export default function LaporanPage() {
               </h2>
               <div className="disp tn" style={{ marginTop: 2, display: "flex", alignItems: "baseline", gap: 4, letterSpacing: "-0.035em", lineHeight: 1 }}>
                 <span style={{ fontSize: 26, fontWeight: 700 }}>Rp</span>
-                <span style={{ fontSize: 56, fontWeight: 800 }}>{num(r.expense)}</span>
+                <span style={{ fontSize: "clamp(40px, 13vw, 56px)", fontWeight: 800 }}>{num(r.expense)}</span>
               </div>
               <p className="tn" style={{ margin: "8px 0 0", fontSize: 14, lineHeight: 1.45, color: "var(--muted)" }}>
                 {hasHistory

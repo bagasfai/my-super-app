@@ -47,7 +47,8 @@ export default function WalletPage() {
   const t = data?.totals;
   const money = accounts.filter((a) => !a.is_liability && a.balance > 0);
   const debts = accounts.filter((a) => a.is_liability && a.balance < 0);
-  const scale = Math.max(t?.money ?? 0, t?.debt ?? 0, 1);
+  const sum = (xs: typeof accounts) => xs.reduce((n, a) => n + Math.abs(a.balance), 0);
+  const scale = Math.max(sum(money), sum(debts), 1);
   const colorOf = (a: Account) => groups.find((g) => g.kinds.includes(a.kind))?.color ?? "ube";
 
   return (
@@ -68,7 +69,7 @@ export default function WalletPage() {
               <h2 style={{ margin: 0, fontSize: 15, fontWeight: 600 }}>Total uang di {accounts.filter((a) => !a.is_liability).length} akun</h2>
               <div className="disp tn" style={{ marginTop: 2, display: "flex", alignItems: "baseline", gap: 4, letterSpacing: "-0.035em", lineHeight: 1 }}>
                 <span style={{ fontSize: 26, fontWeight: 700 }}>{t.money < 0 ? "−" : ""}Rp</span>
-                <span style={{ fontSize: 56, fontWeight: 800 }}>{num(t.money)}</span>
+                <span style={{ fontSize: "clamp(40px, 13vw, 56px)", fontWeight: 800 }}>{num(t.money)}</span>
               </div>
               {(t.money > 0 || t.debt > 0) && (
                 <div style={{ marginTop: 18, display: "grid", gridTemplateColumns: "46px 1fr", alignItems: "center", rowGap: 8, columnGap: 8 }}>

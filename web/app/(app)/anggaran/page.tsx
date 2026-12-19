@@ -92,7 +92,7 @@ export default function AnggaranPage() {
               </h2>
               <div className="disp tn" style={{ marginTop: 2, display: "flex", alignItems: "baseline", gap: 4, letterSpacing: "-0.035em", lineHeight: 1, color: left < 0 ? "var(--out-ink)" : undefined }}>
                 <span style={{ fontSize: 26, fontWeight: 700 }}>{minus(left)}Rp</span>
-                <span style={{ fontSize: 56, fontWeight: 800 }}>{num(left)}</span>
+                <span style={{ fontSize: "clamp(40px, 13vw, 56px)", fontWeight: 800 }}>{num(left)}</span>
               </div>
               <div className="budget-meter" role="img"
                 aria-label={`Terpakai ${Math.round(usedShare * 100)} persen, waktu berjalan ${Math.round(pace * 100)} persen`}>
