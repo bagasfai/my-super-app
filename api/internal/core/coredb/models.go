@@ -10,6 +10,15 @@ import (
 	"github.com/google/uuid"
 )
 
+type CoreCalendarFeed struct {
+	ID            uuid.UUID
+	UserID        uuid.UUID
+	Kind          string
+	Token         string
+	CreatedAt     time.Time
+	LastFetchedAt *time.Time
+}
+
 type CoreIdempotencyKey struct {
 	UserID     uuid.UUID
 	Key        string

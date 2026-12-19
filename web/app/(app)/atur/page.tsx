@@ -12,6 +12,7 @@ import { InstallCard } from "@/components/InstallCard";
 import { Toast } from "@/components/Toast";
 import { RuleSheet, TemplateSheet } from "@/components/QuickSheets";
 import { swatch } from "@/components/CategoryBadge";
+import { BackupSection, CalendarFeedSection } from "@/components/DataCards";
 
 type SheetState = null | { tpl: Template | null } | { rule: Rule | null };
 
@@ -57,7 +58,7 @@ export default function AturPage() {
         <SyncPill />
         <ThemeToggle />
       </header>
-      <h1 className="disp page-title">Catat cepat & aturan</h1>
+      <h1 className="disp page-title">Atur & backup</h1>
 
       {error && error.status !== 401 && (
         <div className="banner-error" role="alert">
@@ -110,6 +111,7 @@ export default function AturPage() {
               </div>
             )}
           </section>
+          <CalendarFeedSection onToast={setToast} />
         </div>
         <div className="desk-main">
           <section aria-labelledby="h-rule" style={{ marginTop: 14 }}>
@@ -141,6 +143,7 @@ export default function AturPage() {
               })}
             </ul>
           </section>
+          <BackupSection />
           <InstallCard />
         </div>
       </div>

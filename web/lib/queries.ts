@@ -3,7 +3,7 @@
 import { QueryClient, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { api, ApiError } from "./api";
 import { emptyFilter, filterQuery, isEmptyFilter, type SavedFilter, type TxnFilter, type TxnTotals } from "./filters";
-import type { Account, Bills, Events, Goals, Report, Rule, Template, Budget, Category, Home, NetWorth, Period, Tag, Txn } from "./types";
+import type { Account, Bills, BillsFeed, Events, Goals, Report, Rule, Template, Budget, Category, Home, NetWorth, Period, Tag, Txn } from "./types";
 
 export function makeQueryClient() {
   return new QueryClient({
@@ -28,6 +28,7 @@ export const keys = {
   budget: (around: string) => ["finance", "budget", around] as const,
   tags: ["core", "tags"] as const,
   bills: ["finance", "bills"] as const,
+  billsFeed: ["finance", "calendar-feed"] as const,
   templates: ["finance", "templates"] as const,
   rules: ["finance", "rules"] as const,
   goals: ["finance", "goals"] as const,
@@ -99,6 +100,10 @@ export function useBudget(around: string | null) {
     queryKey: keys.budget(around ?? ""),
     queryFn: ({ signal }) => api<Budget>(`/finance/budget${around ? `?around=${around}` : ""}`, { signal }),
   });
+}
+
+export function useBillsFeed() {
+  return useQuery({ queryKey: keys.billsFeed, queryFn: ({ signal }) => api<BillsFeed>("/finance/calendar-feed", { signal }) });
 }
 
 export function useBills() {

@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
 import type { Bill, Occurrence } from "@/lib/types";
 import { MONTHS, longToday, num, parseDate, shortDate } from "@/lib/format";
 import { dueText, groupOccurrences, ruleText, runwayPos } from "@/lib/bills";
@@ -76,6 +77,9 @@ export default function TagihanPage() {
                 {unpaidCount === 0
                   ? "Semua tagihan sebelum gajian sudah beres."
                   : `${unpaidCount} tagihan belum dibayar. Uangnya sudah disisihkan dari Aman dipakai hari ini.`}
+              </p>
+              <p style={{ margin: "6px 0 0", fontSize: 14 }}>
+                <Link className="link-btn" href="/atur#kalender" style={{ fontSize: 14 }}>Masukkan ke Google Calendar atau iPhone</Link>
               </p>
             </section>
           )}

@@ -352,3 +352,9 @@ export interface Events {
   event_reserve: number;
   events: Acara[];
 }
+
+export interface BillsFeed {
+  path: string | null;
+  created_at: string | null;
+  last_fetched_at: string | null;
+}

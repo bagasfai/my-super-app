@@ -795,3 +795,60 @@ button:focus-visible, input:focus-visible, a:focus-visible, select:focus-visible
   .desk-main .tf { padding: 0 0 4px; }
   .desk-main .tf-saved { margin: 0; padding: 0; }
 }
+
+/* ---------- Atur: kalender tagihan & backup ---------- */
+/* The next due dates drawn as tear-off calendar pages: a preview of what the feed puts in the calendar. */
+.cal-tiles {
+  list-style: none; margin: 4px 20px 14px; padding: 0;
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; max-width: 420px;
+}
+.cal-tile {
+  display: flex; flex-direction: column; align-items: center; text-align: center; overflow: hidden;
+  border-radius: 16px; background: var(--sheet); border: 1.5px solid var(--hair); padding-bottom: 10px; min-width: 0;
+}
+.cal-tile:nth-child(1) { transform: rotate(-2deg); }
+.cal-tile:nth-child(2) { transform: rotate(1.2deg); }
+.cal-tile:nth-child(3) { transform: rotate(-0.8deg); }
+.cal-tile-month {
+  align-self: stretch; padding: 4px 0; background: var(--pandan); color: var(--on-pastel);
+  font-size: 12px; font-weight: 800;
+}
+.cal-tile:nth-child(2) .cal-tile-month { background: var(--ube); }
+.cal-tile:nth-child(3) .cal-tile-month { background: var(--rose); }
+.cal-tile-day { font-size: 36px; font-weight: 800; letter-spacing: -0.04em; line-height: 1.05; margin-top: 4px; }
+.cal-tile-name, .cal-tile-amt { max-width: 100%; padding: 0 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cal-tile-name { font-size: 13px; font-weight: 700; }
+.cal-tile-amt { font-size: 12px; color: var(--muted); }
+
+.cal-box { margin: 0 20px; display: flex; flex-direction: column; gap: 12px; max-width: 560px; }
+.cal-warn {
+  margin: 0; padding: 12px 14px; border-radius: 14px; background: var(--gula); color: var(--on-pastel);
+  font-size: 13px; font-weight: 600; line-height: 1.45;
+}
+.cal-url { display: flex; gap: 8px; align-items: center; }
+.cal-url .field { flex: 1; min-width: 0; font-size: 13px; color: var(--ink); text-overflow: ellipsis; }
+.cal-url .chip { height: 48px; border-radius: 14px; padding: 0 16px; }
+.cal-add { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.cal-add .pill-btn { color: var(--ink); text-decoration: none; padding: 0 12px; text-align: center; }
+@media (max-width: 420px) { .cal-add { grid-template-columns: 1fr; } }
+.cal-manage { display: flex; gap: 18px; }
+.cal-confirm { border-top: 1.5px dashed var(--hair); padding-top: 12px; display: flex; flex-direction: column; gap: 10px; }
+.cal-confirm p { margin: 0; font-size: 14px; line-height: 1.45; }
+.cal-confirm-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.cal-confirm .tf-danger { border-color: var(--out-ink); }
+
+.backup { margin: 0 20px; display: flex; flex-direction: column; border-radius: 20px; border: 1.5px solid var(--hair); max-width: 560px; }
+.backup-item { display: flex; flex-direction: column; gap: 12px; padding: 16px; }
+.backup-item + .backup-item { border-top: 1.5px solid var(--hair); }
+.backup-item h3 { margin: 0; font-size: 15px; font-weight: 700; }
+.backup-item p { margin: 2px 0 0; font-size: 13px; line-height: 1.45; color: var(--muted); }
+.backup-btn { display: flex; align-items: center; justify-content: center; text-decoration: none; padding: 0 18px; }
+.backup .pill-btn { color: var(--ink); }
+.backup .chip[aria-pressed="true"] { background: var(--ube); }
+@media (min-width: 560px) {
+  .backup-item { flex-direction: row; align-items: center; justify-content: space-between; }
+  .backup-btn { flex: none; min-width: 180px; }
+}
+@media (min-width: 1024px) {
+  .desk-main .cal-tiles, .desk-main .cal-box, .desk-main .backup { margin-left: 0; margin-right: 0; }
+}

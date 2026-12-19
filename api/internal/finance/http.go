@@ -67,6 +67,11 @@ func (s *Service) Routes(r chi.Router) {
 	r.Method(http.MethodPost, "/bills/{id}/skip", h(s.handleSkipBill))
 	r.Method(http.MethodDelete, "/bills/{id}/payments/{due}", h(s.handleUndoPayment))
 	r.Method(http.MethodPost, "/installments", h(s.handleCreateInstallment))
+	r.Method(http.MethodGet, "/calendar-feed", h(s.handleGetFeed))
+	r.Method(http.MethodPost, "/calendar-feed", h(s.handleCreateFeed))
+	r.Method(http.MethodDelete, "/calendar-feed", h(s.handleDeleteFeed))
+	r.Method(http.MethodGet, "/export/backup.zip", h(s.handleBackup))
+	r.Method(http.MethodGet, "/export/transactions.csv", h(s.handleTransactionsCSV))
 	r.Method(http.MethodGet, "/reports", h(s.handleReports))
 
 	r.Method(http.MethodGet, "/templates", h(s.handleListTemplates))

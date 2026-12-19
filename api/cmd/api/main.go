@@ -84,6 +84,7 @@ func routes(coreSvc *core.Service, financeSvc *finance.Service) http.Handler {
 			w.Write([]byte("ok"))
 		})
 		coreSvc.PublicRoutes(r)
+		financeSvc.PublicRoutes(r) // calendar feed: the token in the URL is the key
 		r.Group(func(r chi.Router) {
 			r.Use(coreSvc.RequireAuth)
 			coreSvc.Routes(r)

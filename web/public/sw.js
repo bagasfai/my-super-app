@@ -68,6 +68,8 @@ self.addEventListener("fetch", (event) => {
 
   if (path.startsWith("/api/")) {
     if (path === "/api/v1/healthz" || path.startsWith("/api/v1/auth/")) return;
+    // Downloads and the calendar feed must always be fresh and never sit in the offline cache.
+    if (path.startsWith("/api/v1/finance/export/") || path.startsWith("/api/v1/cal/")) return;
     event.respondWith(networkFirst(req, API, req.url));
     return;
   }
