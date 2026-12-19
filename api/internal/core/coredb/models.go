@@ -127,6 +127,12 @@ type FinanceBudgetLineCategory struct {
 	CategoryID uuid.UUID
 }
 
+type FinanceBudgetLineSettlement struct {
+	PeriodID  uuid.UUID
+	LineID    uuid.UUID
+	CreatedAt time.Time
+}
+
 type FinanceBudgetLineTag struct {
 	LineID uuid.UUID
 	PlanID uuid.UUID

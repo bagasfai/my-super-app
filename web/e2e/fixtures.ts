@@ -1,6 +1,6 @@
 import { test as base, expect, type Page } from "@playwright/test";
 
-type AccountSeed = { name: string; kind: string; opening_balance: number; credit_limit?: number };
+type AccountSeed = { name: string; kind: string; opening_balance: number; credit_limit?: number; opening_date?: string };
 
 export type Lang = "en" | "id";
 

@@ -23,9 +23,11 @@ function Toggle({ on, onChange, label, hint }: { on: boolean; onChange: (v: bool
 }
 
 /** Add or edit one budget line: its allowance, which categories and tags feed it, and how it behaves. */
-export function LineSheet({ planId, line, plan, categories, tags, onClose, onSaved }: {
+export function LineSheet({ planId, periodId, line, plan, categories, tags, onClose, onSaved }: {
   planId: string;
-  line?: BudgetLine;
+  /** Set for the current period, so a Rutin line can be marked paid in it. */
+  periodId?: string;
+  line?: BudgetLine & { settled?: boolean };
   plan?: BudgetPlan;
   categories: Category[];
   tags: Tag[];
@@ -37,6 +39,7 @@ export function LineSheet({ planId, line, plan, categories, tags, onClose, onSav
   const [amount, setAmount] = useState(line ? String(line.amount || "") : "");
   const [routine, setRoutine] = useState(line?.reserve_remaining ?? false);
   const [rollover, setRollover] = useState(line?.rollover ?? false);
+  const [settled, setSettled] = useState(line?.settled ?? false);
   const [cats, setCats] = useState<string[]>(line?.category_ids ?? []);
   const [tagIds, setTagIds] = useState<string[]>(line?.tag_ids ?? []);
   const [error, setError] = useState<string | null>(null);
@@ -64,7 +67,9 @@ export function LineSheet({ planId, line, plan, categories, tags, onClose, onSav
     try {
       if (line) await api(`/finance/budget-lines/${line.id}`, { method: "PATCH", body });
       else await api(`/finance/budget-plans/${planId}/lines`, { method: "POST", body });
-      onSaved(line ? t.budget.saved(name.trim()) : t.budget.added(name.trim()));
+      const paidNow = line && periodId && settled !== !!line.settled;
+      if (paidNow) await api(`/finance/periods/${periodId}/settled-lines/${line.id}`, { method: settled ? "PUT" : "DELETE" });
+      onSaved(paidNow && settled ? t.budget.markedPaid(name.trim()) : line ? t.budget.saved(name.trim()) : t.budget.added(name.trim()));
     } catch (err) {
       setError(firstError(err));
       setBusy(false);
@@ -127,6 +132,9 @@ export function LineSheet({ planId, line, plan, categories, tags, onClose, onSav
             hint={t.budget.routineHint} />
           <Toggle on={rollover} onChange={setRollover} label={t.budget.rollover}
             hint={t.budget.rolloverHint} />
+          {line && periodId && routine && (
+            <Toggle on={settled} onChange={setSettled} label={t.budget.settledLabel} hint={t.budget.settledHint} />
+          )}
         </div>
 
         {error && <div className="field-error" role="alert">{error}</div>}

@@ -11,8 +11,8 @@ export function paceOf(start: string, end: string, today: string): { day: number
 }
 
 /** A line is running ahead when its spent share is more than 5 points past the time share. */
-export function isAhead(l: Pick<BudgetLineView, "amount" | "rollover_in" | "spent">, pace: number): boolean {
-  const budget = l.amount + l.rollover_in;
+export function isAhead(l: Pick<BudgetLineView, "allowance" | "rollover_in" | "spent">, pace: number): boolean {
+  const budget = l.allowance + l.rollover_in;
   if (budget <= 0) return l.spent > 0;
   return l.spent / budget > pace + 0.05;
 }

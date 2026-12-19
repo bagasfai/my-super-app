@@ -3,7 +3,7 @@
 import { useCallback, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { BudgetLineView } from "@/lib/types";
-import { longToday, num, periodLabel } from "@/lib/format";
+import { daysBetween, longToday, num, periodLabel, shortDate } from "@/lib/format";
 import { isAhead, lineColor, paceOf } from "@/lib/budget";
 import { refreshAfterBudgetChange, useBudget, useCategories, useTags } from "@/lib/queries";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -36,7 +36,9 @@ export default function BudgetPage() {
   }, [qc]);
 
   const per = b?.period;
-  const { day, days, pace } = per && b ? paceOf(per.start, per.end, b.today) : { day: 0, days: 0, pace: 0 };
+  const { day, days, pace: periodPace } = per && b ? paceOf(per.start, per.end, b.today) : { day: 0, days: 0, pace: 0 };
+  // When recording began mid-period, allowances cover only the days since then, and so does the pace.
+  const pace = per && b?.tracked_from ? paceOf(b.tracked_from, per.end, b.today).pace : periodPace;
   const left = b ? b.total - b.spent : 0;
   const usedShare = b && b.total > 0 ? b.spent / b.total : 0;
   const daysLeft = days - day + 1;
@@ -112,6 +114,11 @@ export default function BudgetPage() {
                 {per?.is_current ? (usedShare > pace + 0.05 ? t.budget.faster : t.budget.behind) : "."}
                 {b.unbudgeted > 0 && t.budget.unbudgeted(num(b.unbudgeted))}
               </p>
+              {b.tracked_from && per && (
+                <p style={{ margin: "8px 0 0", fontSize: 14, lineHeight: 1.45, color: "var(--muted)" }}>
+                  {t.budget.trackedFrom(shortDate(b.tracked_from), daysBetween(b.tracked_from, per.end) + 1, daysBetween(per.start, per.end) + 1)}
+                </p>
+              )}
             </section>
           )}
 
@@ -133,7 +140,7 @@ export default function BudgetPage() {
               <div className="stick-head" style={{ flexDirection: "column", alignItems: "stretch", padding: "16px 20px 8px" }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
                   <h2 className="disp">{g.label}</h2>
-                  <span className="tn">sisa {minus(sum(g.items))}{num(sum(g.items))}</span>
+                  <span className="tn">{t.budget.left(`${minus(sum(g.items))}${num(sum(g.items))}`)}</span>
                 </div>
                 <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 2 }}>{g.note}</div>
               </div>
@@ -157,7 +164,7 @@ export default function BudgetPage() {
 
       {sheet === "plan" && b && <PlanSheet budget={b} onClose={() => setSheet(null)} onSaved={saved} />}
       {sheet && sheet !== "plan" && b?.plan && (
-        <LineSheet planId={b.plan.id} plan={plan} line={sheet === "new-line" ? undefined : sheet}
+        <LineSheet planId={b.plan.id} periodId={per?.is_current ? b.period_id : undefined} plan={plan} line={sheet === "new-line" ? undefined : sheet}
           categories={categories} tags={tags} onClose={() => setSheet(null)} onSaved={saved} />
       )}
       {toast && <Toast text={toast} onDone={() => setToast(null)} />}
@@ -171,26 +178,26 @@ function sum(lines: BudgetLineView[]) {
 
 function LineCard({ l, pace, color, onOpen }: { l: BudgetLineView; pace: number; color: string; onOpen: () => void }) {
   const t = useT();
-  const budget = l.amount + l.rollover_in;
+  const budget = l.allowance + l.rollover_in;
   const share = budget > 0 ? l.spent / budget : l.spent > 0 ? 1 : 0;
-  const ahead = l.left >= 0 && isAhead(l, pace);
-  const over = l.left < 0;
+  const ahead = !l.settled && l.left >= 0 && isAhead(l, pace);
+  const over = !l.settled && l.left < 0;
   const carried = l.rollover_in !== 0
     ? t.budget.carriedIn(l.rollover_in > 0 ? "+" : "−", num(l.rollover_in), l.rollover_in > 0)
     : "";
-  const state = over ? t.budget.overBy(num(-l.left)) : ahead ? t.budget.ahead : "";
+  const state = l.settled ? t.budget.settled : over ? t.budget.overBy(num(-l.left)) : ahead ? t.budget.ahead : "";
   return (
     <button className="line-card" onClick={onOpen}
       aria-label={t.budget.lineAria(l.name, Math.round(share * 100), `${minus(l.left)}${num(l.left)}`, state)}>
-      <div className="seg line-fill" style={{ width: `${Math.min(100, share * 100).toFixed(1)}%`, background: `var(--${color})` }} />
-      {pace < 1 && <div className="line-pace" style={{ left: `${(pace * 100).toFixed(1)}%` }} />}
+      <div className="seg line-fill" style={{ width: `${l.settled ? 100 : Math.min(100, share * 100).toFixed(1)}%`, background: `var(--${color})` }} />
+      {pace < 1 && !l.settled && <div className="line-pace" style={{ left: `${(pace * 100).toFixed(1)}%` }} />}
       <div style={{ position: "relative", flex: 1, minWidth: 0 }}>
         <div className="line-name">{l.name}</div>
-        <div className="line-sub tn">{t.budget.of(num(l.spent), num(l.amount))}{carried}</div>
+        <div className="line-sub tn">{t.budget.of(num(l.spent), num(l.allowance))}{carried}</div>
       </div>
       <div style={{ position: "relative", textAlign: "right" }}>
         <div className="line-left tn" style={{ color: over || ahead ? "var(--out-ink)" : undefined }}>
-          {over ? `−${num(-l.left)}` : t.budget.left(num(l.left))}
+          {l.settled ? t.budget.settled : over ? `−${num(-l.left)}` : t.budget.left(num(l.left))}
         </div>
         {(over || ahead) && <div className="line-flag">{over ? t.budget.over : t.budget.fast}</div>}
       </div>

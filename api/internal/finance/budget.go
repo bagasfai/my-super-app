@@ -195,6 +195,10 @@ func (s *Service) rolloverIn(ctx context.Context, q *findb.Queries, p platform.P
 		chain = append(chain, prev.Period)
 		cur = prev
 	}
+	from, err := s.trackedFrom(ctx, q, p)
+	if err != nil {
+		return nil, err
+	}
 	idx := indexLines(lines)
 	for i := len(chain) - 1; i >= 0; i-- {
 		sp, err := s.spend(ctx, q, p, chain[i], idx, chain[i].End.AddDate(0, 0, 1))
@@ -202,7 +206,7 @@ func (s *Service) rolloverIn(ctx context.Context, q *findb.Queries, p platform.P
 			return nil, err
 		}
 		for _, l := range rolling {
-			out[l.ID] = l.Amount + out[l.ID] - sp.byLine[l.ID]
+			out[l.ID] = Allowance(l.Amount, chain[i], from) + out[l.ID] - sp.byLine[l.ID]
 		}
 	}
 	return out, nil
@@ -210,6 +214,8 @@ func (s *Service) rolloverIn(ctx context.Context, q *findb.Queries, p platform.P
 
 type BudgetLineView struct {
 	BudgetLine
+	Allowance  int64 `json:"allowance"` // the amount for this period: less than amount when recording began mid-period
+	Settled    bool  `json:"settled"`   // marked paid for this period, so a Rutin line reserves nothing
 	RolloverIn int64 `json:"rollover_in"`
 	Spent      int64 `json:"spent"`
 	Left       int64 `json:"left"`
@@ -225,6 +231,8 @@ type BudgetView struct {
 	Total      int64            `json:"total"`
 	Spent      int64            `json:"spent"`
 	Unbudgeted int64            `json:"unbudgeted"`
+	// TrackedFrom is set when recording began inside this period and allowances were cut to the days left.
+	TrackedFrom *httpx.Date `json:"tracked_from"`
 }
 
 type BudgetPlanBrief struct {
@@ -277,10 +285,28 @@ func (s *Service) Budget(ctx context.Context, p platform.Principal, around *http
 		if err != nil {
 			return err
 		}
+		from, err := s.trackedFrom(ctx, q, p)
+		if err != nil {
+			return err
+		}
+		if from.After(rp.Start) && !from.After(rp.End) {
+			d := httpx.NewDate(from)
+			v.TrackedFrom = &d
+		}
+		settled, err := s.settledLines(ctx, q, rp)
+		if err != nil {
+			return err
+		}
 		for _, l := range lines {
-			lv := BudgetLineView{BudgetLine: l, RolloverIn: roll[l.ID], Spent: sp.byLine[l.ID]}
-			lv.Left = l.Amount + lv.RolloverIn - lv.Spent
-			v.Total += l.Amount + lv.RolloverIn
+			lv := BudgetLineView{BudgetLine: l, Allowance: Allowance(l.Amount, rp.Period, from), Settled: settled[l.ID], RolloverIn: roll[l.ID], Spent: sp.byLine[l.ID]}
+			lv.Left = lv.Allowance + lv.RolloverIn - lv.Spent
+			if lv.Settled {
+				// Paid outside the app: nothing is left to spend on it, and its allowance counts as used.
+				lv.Left = 0
+				v.Total += lv.Spent
+			} else {
+				v.Total += lv.Allowance + lv.RolloverIn
+			}
 			v.Spent += lv.Spent
 			v.Lines = append(v.Lines, lv)
 		}
@@ -311,12 +337,22 @@ func (s *Service) routineReserve(ctx context.Context, q *findb.Queries, p platfo
 	if err != nil {
 		return 0, 0, nil, err
 	}
+	from, err := s.trackedFrom(ctx, q, p)
+	if err != nil {
+		return 0, 0, nil, err
+	}
+	settled, err := s.settledLines(ctx, q, rp)
+	if err != nil {
+		return 0, 0, nil, err
+	}
 	routineLine := map[uuid.UUID]bool{}
 	spentToday = sp.onDayOther
 	for _, l := range lines {
 		if l.ReserveRemaining {
 			routineLine[l.ID] = true
-			reserve += max(0, l.Amount+roll[l.ID]-sp.beforeDay[l.ID])
+			if !settled[l.ID] {
+				reserve += max(0, Allowance(l.Amount, rp.Period, from)+roll[l.ID]-sp.beforeDay[l.ID])
+			}
 		} else {
 			spentToday += sp.onDayByLine[l.ID]
 		}
@@ -328,6 +364,52 @@ func (s *Service) routineReserve(ctx context.Context, q *findb.Queries, p platfo
 		}
 	}
 	return reserve, spentToday, routineToday, nil
+}
+
+// trackedFrom is the day the user started recording: their earliest transaction, or today when
+// there is none yet.
+func (s *Service) trackedFrom(ctx context.Context, q *findb.Queries, p platform.Principal) (time.Time, error) {
+	d, err := q.EarliestTxnDate(ctx, p.UserID)
+	if dbx.IsNotFound(err) {
+		return s.today(p), nil
+	}
+	return d, err
+}
+
+// settledLines is the set of lines marked paid in the period.
+func (s *Service) settledLines(ctx context.Context, q *findb.Queries, rp resolvedPeriod) (map[uuid.UUID]bool, error) {
+	out := map[uuid.UUID]bool{}
+	if rp.Row == nil {
+		return out, nil
+	}
+	ids, err := q.SettledLines(ctx, rp.Row.ID)
+	if err != nil {
+		return nil, err
+	}
+	for _, id := range ids {
+		out[id] = true
+	}
+	return out, nil
+}
+
+// SetLineSettled marks a budget line paid, or not, for one period.
+func (s *Service) SetLineSettled(ctx context.Context, p platform.Principal, periodID, lineID uuid.UUID, settled bool) error {
+	if _, err := s.q.GetPeriodRow(ctx, findb.GetPeriodRowParams{ID: periodID, UserID: p.UserID}); err != nil {
+		if dbx.IsNotFound(err) {
+			return httpx.NotFound("Periode")
+		}
+		return err
+	}
+	if _, err := s.q.GetLine(ctx, findb.GetLineParams{ID: lineID, UserID: p.UserID}); err != nil {
+		if dbx.IsNotFound(err) {
+			return httpx.NotFound("Baris anggaran")
+		}
+		return err
+	}
+	if settled {
+		return s.q.SettleLine(ctx, findb.SettleLineParams{PeriodID: periodID, LineID: lineID})
+	}
+	return s.q.UnsettleLine(ctx, findb.UnsettleLineParams{PeriodID: periodID, LineID: lineID})
 }
 
 type PlanInput struct {

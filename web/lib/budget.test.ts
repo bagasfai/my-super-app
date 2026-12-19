@@ -12,10 +12,10 @@ describe("paceOf", () => {
 });
 
 describe("isAhead", () => {
-  it("flags a line spending faster than time", () => expect(isAhead({ amount: 1000, rollover_in: 0, spent: 600 }, 0.5)).toBe(true));
-  it("allows a 5 point margin", () => expect(isAhead({ amount: 1000, rollover_in: 0, spent: 540 }, 0.5)).toBe(false));
-  it("counts the rollover as budget", () => expect(isAhead({ amount: 1000, rollover_in: 1000, spent: 600 }, 0.5)).toBe(false));
-  it("flags any spending on an empty line", () => expect(isAhead({ amount: 0, rollover_in: 0, spent: 1 }, 0.5)).toBe(true));
+  it("flags a line spending faster than time", () => expect(isAhead({ allowance: 1000, rollover_in: 0, spent: 600 }, 0.5)).toBe(true));
+  it("allows a 5 point margin", () => expect(isAhead({ allowance: 1000, rollover_in: 0, spent: 540 }, 0.5)).toBe(false));
+  it("counts the rollover as budget", () => expect(isAhead({ allowance: 1000, rollover_in: 1000, spent: 600 }, 0.5)).toBe(false));
+  it("flags any spending on an empty line", () => expect(isAhead({ allowance: 0, rollover_in: 0, spent: 1 }, 0.5)).toBe(true));
 });
 
 describe("lineColor", () => {

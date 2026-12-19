@@ -124,3 +124,13 @@ WHERE t.user_id = $1 AND t.kind = 'expense' AND t.bill_id IS NULL AND t.event_id
 
 -- name: GetCategorySystemKey :one
 SELECT system_key FROM finance.categories WHERE id = $1;
+
+-- name: SettledLines :many
+SELECT line_id FROM finance.budget_line_settlements WHERE period_id = $1;
+
+-- name: SettleLine :exec
+INSERT INTO finance.budget_line_settlements (period_id, line_id) VALUES ($1, $2)
+ON CONFLICT DO NOTHING;
+
+-- name: UnsettleLine :exec
+DELETE FROM finance.budget_line_settlements WHERE period_id = $1 AND line_id = $2;

@@ -54,6 +54,8 @@ func (s *Service) Routes(r chi.Router) {
 
 	r.Method(http.MethodGet, "/budget", h(s.handleBudget))
 	r.Method(http.MethodPatch, "/periods/{id}", h(s.handlePatchPeriod))
+	r.Method(http.MethodPut, "/periods/{id}/settled-lines/{lineID}", h(s.handleSettleLine))
+	r.Method(http.MethodDelete, "/periods/{id}/settled-lines/{lineID}", h(s.handleSettleLine))
 	r.Method(http.MethodGet, "/budget-plans", h(s.handleListPlans))
 	r.Method(http.MethodPost, "/budget-plans", h(s.handleCreatePlan))
 	r.Method(http.MethodPatch, "/budget-plans/{id}", h(s.handleUpdatePlan))
@@ -630,6 +632,22 @@ func (s *Service) handlePatchPeriod(w http.ResponseWriter, r *http.Request) erro
 		return err
 	}
 	if err := s.SetPeriodPlan(r.Context(), platform.MustPrincipal(r.Context()), id, in.PlanID); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+func (s *Service) handleSettleLine(w http.ResponseWriter, r *http.Request) error {
+	id, err := idParam(r)
+	if err != nil {
+		return err
+	}
+	lineID, err := uuid.Parse(chi.URLParam(r, "lineID"))
+	if err != nil {
+		return httpx.NotFound("Baris anggaran")
+	}
+	if err := s.SetLineSettled(r.Context(), platform.MustPrincipal(r.Context()), id, lineID, r.Method == http.MethodPut); err != nil {
 		return err
 	}
 	w.WriteHeader(http.StatusNoContent)

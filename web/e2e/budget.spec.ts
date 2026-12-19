@@ -1,12 +1,15 @@
 import { test, expect, seedAccount } from "./fixtures";
 
+// Recording that began before this period, so allowances are not cut to the days left.
+const longAgo = () => new Date(Date.now() - 70 * 86400000).toLocaleDateString("sv-SE", { timeZone: "Asia/Jakarta" });
+
 async function categoryId(page: import("@playwright/test").Page, name: string) {
   const { categories } = await (await page.request.get("/api/v1/finance/categories")).json();
   return categories.find((c: { name: string }) => c.name === name).id as string;
 }
 
 test("build a plan, see spending per line, and switch the period to another plan", async ({ page }) => {
-  const acc = await seedAccount(page, { name: "GoPay", kind: "ewallet", opening_balance: 2_000_000 });
+  const acc = await seedAccount(page, { name: "GoPay", kind: "ewallet", opening_balance: 2_000_000, opening_date: longAgo() });
   await page.goto("/budget");
   const main = page.locator("main:visible");
   const sheet = page.getByRole("dialog");
@@ -63,6 +66,7 @@ test("build a plan, see spending per line, and switch the period to another plan
 });
 
 test("edit and delete a line", async ({ page }) => {
+  await seedAccount(page, { name: "Tunai", kind: "cash", opening_balance: 100_000, opening_date: longAgo() });
   const plan = await (await page.request.post("/api/v1/finance/budget-plans", { data: { name: "Normal" } })).json();
   await page.request.post(`/api/v1/finance/budget-plans/${plan.id}/lines`, { data: { name: "Laundry", amount: 250000 } });
   await page.goto("/budget");
@@ -78,4 +82,40 @@ test("edit and delete a line", async ({ page }) => {
   await sheet.getByRole("button", { name: "Hapus baris" }).click();
   await sheet.getByRole("button", { name: "Hapus", exact: true }).click();
   await expect(main.getByText("masih kosong")).toBeVisible();
+});
+
+test("started recording mid-period: allowances cover the days left, and a paid Rutin line reserves nothing", async ({ page }) => {
+  await seedAccount(page, { name: "BCA", kind: "bank", opening_balance: 2_000_000 });
+  const plan = await (await page.request.post("/api/v1/finance/budget-plans", { data: { name: "Normal" } })).json();
+  await page.request.post(`/api/v1/finance/budget-plans/${plan.id}/lines`, { data: { name: "Kos", amount: 1_400_000, reserve_remaining: true } });
+  const b = await (await page.request.get("/api/v1/finance/budget")).json();
+  const dayMs = 86400000;
+  const total = (Date.parse(b.period.end) - Date.parse(b.period.start)) / dayMs + 1;
+  const left = (Date.parse(b.period.end) - Date.parse(b.today)) / dayMs + 1;
+  const allowance = Math.floor((1_400_000 * left) / total);
+  expect(b.lines[0].allowance).toBe(allowance);
+  expect(b.tracked_from).toBe(b.today === b.period.start ? null : b.today);
+
+  await page.goto("/budget");
+  const main = page.locator("main:visible");
+  const sheet = page.getByRole("dialog");
+  const kos = main.getByRole("button", { name: /^Kos,/ });
+  await expect(kos).toContainText(`sisa ${allowance.toLocaleString("id-ID")}`);
+  if (b.tracked_from) await expect(main).toContainText(`dihitung untuk ${left} dari ${total} hari`);
+  let s = (await (await page.request.get("/api/v1/finance/safe-to-spend")).json());
+  expect(s.routine_reserve).toBe(allowance);
+
+  await kos.click();
+  await sheet.getByRole("switch", { name: /^Sudah dibayar periode ini/ }).click();
+  await sheet.getByRole("button", { name: "Simpan" }).click();
+  await expect(page.getByText("Kos ditandai lunas")).toBeVisible();
+  await expect(kos).toContainText("Lunas");
+  s = (await (await page.request.get("/api/v1/finance/safe-to-spend")).json());
+  expect(s.routine_reserve).toBe(0);
+  expect(s.daily).toBe(Math.floor(2_000_000 / s.days_left));
+
+  await kos.click();
+  await sheet.getByRole("switch", { name: /^Sudah dibayar periode ini/ }).click();
+  await sheet.getByRole("button", { name: "Simpan" }).click();
+  await expect(kos).toContainText(`sisa ${allowance.toLocaleString("id-ID")}`);
 });

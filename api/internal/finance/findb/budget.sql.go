@@ -635,6 +635,59 @@ func (q *Queries) SetPeriodSalary(ctx context.Context, arg SetPeriodSalaryParams
 	return err
 }
 
+const settleLine = `-- name: SettleLine :exec
+INSERT INTO finance.budget_line_settlements (period_id, line_id) VALUES ($1, $2)
+ON CONFLICT DO NOTHING
+`
+
+type SettleLineParams struct {
+	PeriodID uuid.UUID
+	LineID   uuid.UUID
+}
+
+func (q *Queries) SettleLine(ctx context.Context, arg SettleLineParams) error {
+	_, err := q.db.Exec(ctx, settleLine, arg.PeriodID, arg.LineID)
+	return err
+}
+
+const settledLines = `-- name: SettledLines :many
+SELECT line_id FROM finance.budget_line_settlements WHERE period_id = $1
+`
+
+func (q *Queries) SettledLines(ctx context.Context, periodID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, settledLines, periodID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var line_id uuid.UUID
+		if err := rows.Scan(&line_id); err != nil {
+			return nil, err
+		}
+		items = append(items, line_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const unsettleLine = `-- name: UnsettleLine :exec
+DELETE FROM finance.budget_line_settlements WHERE period_id = $1 AND line_id = $2
+`
+
+type UnsettleLineParams struct {
+	PeriodID uuid.UUID
+	LineID   uuid.UUID
+}
+
+func (q *Queries) UnsettleLine(ctx context.Context, arg UnsettleLineParams) error {
+	_, err := q.db.Exec(ctx, unsettleLine, arg.PeriodID, arg.LineID)
+	return err
+}
+
 const updateLine = `-- name: UpdateLine :one
 UPDATE finance.budget_lines
 SET name              = COALESCE($2, name),

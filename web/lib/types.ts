@@ -165,6 +165,8 @@ export interface BudgetPlan {
 }
 
 export interface BudgetLineView extends BudgetLine {
+  allowance: number;
+  settled: boolean;
   rollover_in: number;
   spent: number;
   left: number;
@@ -180,6 +182,7 @@ export interface Budget {
   total: number;
   spent: number;
   unbudgeted: number;
+  tracked_from: string | null;
 }
 
 export interface Tag {
