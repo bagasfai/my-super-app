@@ -527,7 +527,7 @@ SELECT COALESCE(SUM(t.amount), 0)::bigint
 FROM finance.transactions t
 JOIN finance.accounts a ON a.id = t.account_id
 WHERE t.user_id = $1
-  AND (t.txn_date < $2 OR (t.kind = 'opening' AND t.txn_date = $2))
+  AND (t.txn_date < $2 OR (t.kind IN ('opening', 'adjustment') AND t.txn_date = $2))
   AND a.is_spendable AND NOT a.is_liability AND a.archived_at IS NULL
 `
 
@@ -537,7 +537,8 @@ type SpendableBalanceBeforeParams struct {
 }
 
 // Saldo awal hari: akun yang bisa dipakai belanja dan bukan utang, sebelum tanggal $2.
-// Saldo awal yang dicatat hari ini juga dihitung, karena itu memang kondisi awal harinya.
+// Saldo awal dan penyesuaian saldo yang dicatat hari ini juga dihitung: penyesuaian menyetel saldo
+// sekarang, jadi pengeluaran hari ini (yang dihitung terpisah) sudah tertanggung di dalamnya.
 func (q *Queries) SpendableBalanceBefore(ctx context.Context, arg SpendableBalanceBeforeParams) (int64, error) {
 	row := q.db.QueryRow(ctx, spendableBalanceBefore, arg.UserID, arg.TxnDate)
 	var column_1 int64

@@ -51,3 +51,14 @@ test("adjusting a balance records the difference", async ({ page }) => {
 
   await expect(page.locator("main:visible").getByRole("button", { name: /^Tunai/ })).toContainText("82.000");
 });
+
+test("a balance adjusted today counts toward today's safe-to-spend", async ({ page }) => {
+  const acc = await seedAccount(page, { name: "BCA", kind: "bank", opening_balance: 0 });
+  const res = await page.request.post(`/api/v1/finance/accounts/${acc.id}/balance`, { data: { balance: 900_000 } });
+  expect(res.ok(), await res.text()).toBeTruthy();
+
+  const home = await page.request.get("/api/v1/finance/home");
+  const { safe_to_spend: s } = (await home.json()) as { safe_to_spend: { start_of_day_balance: number; daily: number } };
+  expect(s.start_of_day_balance).toBe(900_000);
+  expect(s.daily).toBeGreaterThan(0);
+});
