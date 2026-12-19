@@ -34,7 +34,9 @@ export function SyncEngine() {
   const pending = items.some((x) => x.status === "pending");
 
   useEffect(() => {
-    if (wasOffline.current && !offline) qc.invalidateQueries();
+    // Send the queue before refetching: a list fetched while a queued entry is still on its way
+    // would show the entry twice, once from the server and once from the queue.
+    if (wasOffline.current && !offline) void flush(sendItem).finally(() => qc.invalidateQueries());
     wasOffline.current = offline;
   }, [offline, qc]);
 
