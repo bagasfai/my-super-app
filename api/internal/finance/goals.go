@@ -189,7 +189,7 @@ func (s *Service) CreateGoal(ctx context.Context, p platform.Principal, in GoalI
 		}
 		aid, _ := uuid.NewV7()
 		_, err = q.CreateAllocation(ctx, findb.CreateAllocationParams{
-			ID: aid, UserID: p.UserID, GoalID: id, AllocDate: s.today(p), Amount: in.Saved, Note: ptr("Sudah terkumpul"), Opening: true,
+			ID: aid, UserID: p.UserID, GoalID: id, AllocDate: s.today(p), Amount: in.Saved, Note: ptr(httpx.T(ctx, "Sudah terkumpul")), Opening: true,
 		})
 		return err
 	})
@@ -331,7 +331,7 @@ func (s *Service) Allocate(ctx context.Context, p platform.Principal, goalID uui
 				return httpx.Validation(httpx.Fields{"amount": "dana di tabungan ini cuma Rp" + rupiah(max(saved, 0))})
 			}
 			if in.AccountID != nil {
-				outLeg, _, err := insertTransfer(ctx, q, p, g.AccountID, *in.AccountID, amount, in.TxnDate.Time, defaultNote(note, "Ambil dari "+g.Name))
+				outLeg, _, err := insertTransfer(ctx, q, p, g.AccountID, *in.AccountID, amount, in.TxnDate.Time, defaultNote(note, httpx.T(ctx, "Ambil dari "+g.Name)))
 				if err != nil {
 					return err
 				}

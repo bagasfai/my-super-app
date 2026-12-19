@@ -109,6 +109,7 @@ func (s *Service) handlePatchMe(w http.ResponseWriter, r *http.Request) error {
 		DisplayName *string          `json:"display_name"`
 		Timezone    *string          `json:"timezone"`
 		Prefs       *json.RawMessage `json:"prefs"`
+		Language    *string          `json:"language"`
 	}
 	if err := httpx.Decode(r, &in); err != nil {
 		return err
@@ -121,6 +122,9 @@ func (s *Service) handlePatchMe(w http.ResponseWriter, r *http.Request) error {
 		if _, err := time.LoadLocation(*in.Timezone); err != nil {
 			f.Add("timezone", "zona waktu tidak dikenal")
 		}
+	}
+	if in.Language != nil && *in.Language != httpx.LangEN && *in.Language != httpx.LangID {
+		f.Add("language", "bahasa harus en atau id")
 	}
 	var prefs []byte
 	if in.Prefs != nil {
@@ -138,6 +142,11 @@ func (s *Service) handlePatchMe(w http.ResponseWriter, r *http.Request) error {
 	})
 	if err != nil {
 		return err
+	}
+	if in.Language != nil {
+		if u, err = s.q.SetUserLanguage(r.Context(), coredb.SetUserLanguageParams{ID: p.UserID, Language: *in.Language}); err != nil {
+			return err
+		}
 	}
 	httpx.JSON(w, http.StatusOK, toUserJSON(u))
 	return nil

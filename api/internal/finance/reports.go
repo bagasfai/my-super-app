@@ -67,8 +67,9 @@ type ReportView struct {
 }
 
 type catInfo struct {
-	byID  map[uuid.UUID]findb.FinanceCategory
-	nodes []CategoryNode
+	byID   map[uuid.UUID]findb.FinanceCategory
+	nodes  []CategoryNode
+	noName string
 }
 
 func (s *Service) loadCatInfo(ctx context.Context, p platform.Principal) (catInfo, error) {
@@ -76,7 +77,7 @@ func (s *Service) loadCatInfo(ctx context.Context, p platform.Principal) (catInf
 	if err != nil {
 		return catInfo{}, err
 	}
-	ci := catInfo{byID: make(map[uuid.UUID]findb.FinanceCategory, len(cats))}
+	ci := catInfo{byID: make(map[uuid.UUID]findb.FinanceCategory, len(cats)), noName: httpx.T(ctx, "Tanpa kategori")}
 	for _, c := range cats {
 		ci.byID[c.ID] = c
 		ci.nodes = append(ci.nodes, CategoryNode{ID: c.ID, ParentID: c.ParentID})
@@ -86,7 +87,7 @@ func (s *Service) loadCatInfo(ctx context.Context, p platform.Principal) (catInf
 
 func (ci catInfo) named(id uuid.UUID, amount int64) ReportCategory {
 	if id == uuid.Nil {
-		return ReportCategory{Name: "Tanpa kategori", Amount: amount}
+		return ReportCategory{Name: ci.noName, Amount: amount}
 	}
 	c := ci.byID[id]
 	return ReportCategory{ID: &id, Name: c.Name, Color: c.Color, Amount: amount}

@@ -14,4 +14,4 @@ DELETE FROM core.calendar_feeds WHERE user_id = $1 AND kind = 'bills';
 UPDATE core.calendar_feeds f SET last_fetched_at = now()
 FROM core.users u
 WHERE f.token = $1 AND f.kind = 'bills' AND u.id = f.user_id
-RETURNING f.user_id, u.timezone;
+RETURNING f.user_id, u.timezone, COALESCE(u.prefs->>'language', 'id')::text AS language;

@@ -99,7 +99,7 @@ func (s *Service) handleBillsICS(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	body, err := s.BillsICS(r.Context(), platform.Principal{UserID: owner.UserID, Timezone: owner.Timezone})
+	body, err := s.BillsICS(httpx.WithLang(r.Context(), owner.Language), platform.Principal{UserID: owner.UserID, Timezone: owner.Timezone})
 	if err != nil {
 		return err
 	}
@@ -122,10 +122,18 @@ func (s *Service) BillsICS(ctx context.Context, p platform.Principal) ([]byte, e
 	if err != nil {
 		return nil, err
 	}
-	return renderICS("Tagihan", billFeedEvents(occ, bk), s.clock.Now()), nil
+	lang := httpx.LangFrom(ctx)
+	return renderICS(httpx.Translate(lang, "Tagihan"), billFeedEvents(occ, bk, lang), s.clock.Now()), nil
 }
 
-func billFeedEvents(occ []Occurrence, bk billBook) []icsEvent {
+func billFeedEvents(occ []Occurrence, bk billBook, lang string) []icsEvent {
+	tr := func(s string) string { return httpx.Translate(lang, s) }
+	rp := func(v int64) string {
+		if lang == httpx.LangEN {
+			return strings.ReplaceAll(rupiah(v), ".", ",")
+		}
+		return rupiah(v)
+	}
 	bills := make(map[uuid.UUID]findb.FinanceBill, len(bk.bills))
 	for _, b := range bk.bills {
 		bills[b.ID] = b
@@ -140,27 +148,27 @@ func billFeedEvents(occ []Occurrence, bk billBook) []icsEvent {
 		var desc []string
 		switch {
 		case o.Status == "paid":
-			title = "✓ " + title + " Rp" + rupiah(o.PaidAmount)
+			title = "✓ " + title + " Rp" + rp(o.PaidAmount)
 			if o.PaidOn != nil {
-				desc = append(desc, "Lunas tanggal "+tanggal(o.PaidOn.Time)+".")
+				desc = append(desc, tr("Lunas tanggal ")+tanggal(lang, o.PaidOn.Time)+".")
 			}
 		case o.Status == "skipped":
-			title += " (dilewati)"
+			title += tr(" (dilewati)")
 		case o.Estimate && o.Amount == 0:
-			title += ", jumlah menyusul"
-			desc = append(desc, "Jumlahnya muncul setelah ada transaksi kartu di statement ini.")
+			title += tr(", jumlah menyusul")
+			desc = append(desc, tr("Jumlahnya muncul setelah ada transaksi kartu di statement ini."))
 		case o.Estimate:
-			title += " ±Rp" + rupiah(o.Amount)
-			desc = append(desc, "Perkiraan dari transaksi kartu sejauh ini; statement belum tutup.")
+			title += " ±Rp" + rp(o.Amount)
+			desc = append(desc, tr("Perkiraan dari transaksi kartu sejauh ini; statement belum tutup."))
 		default:
-			title += " Rp" + rupiah(o.Amount)
+			title += " Rp" + rp(o.Amount)
 		}
 		if o.Status == "overdue" {
-			desc = append(desc, "Sudah lewat jatuh tempo dan belum ditandai lunas.")
+			desc = append(desc, tr("Sudah lewat jatuh tempo dan belum ditandai lunas."))
 		}
 		if o.AccountID != nil && o.Status != "paid" {
 			if a, ok := bk.accounts[*o.AccountID]; ok {
-				desc = append(desc, "Bayar dari "+a.Name+".")
+				desc = append(desc, tr("Bayar dari "+a.Name)+".")
 			}
 		}
 		e := icsEvent{
@@ -179,6 +187,9 @@ func billFeedEvents(occ []Occurrence, bk billBook) []icsEvent {
 
 var bulan = [...]string{"Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"}
 
-func tanggal(t time.Time) string {
+func tanggal(lang string, t time.Time) string {
+	if lang == httpx.LangEN {
+		return t.Format("Jan 2, 2006")
+	}
 	return strconv.Itoa(t.Day()) + " " + bulan[t.Month()-1] + " " + strconv.Itoa(t.Year())
 }

@@ -43,18 +43,19 @@ const touchFeedByToken = `-- name: TouchFeedByToken :one
 UPDATE core.calendar_feeds f SET last_fetched_at = now()
 FROM core.users u
 WHERE f.token = $1 AND f.kind = 'bills' AND u.id = f.user_id
-RETURNING f.user_id, u.timezone
+RETURNING f.user_id, u.timezone, COALESCE(u.prefs->>'language', 'id')::text AS language
 `
 
 type TouchFeedByTokenRow struct {
 	UserID   uuid.UUID
 	Timezone string
+	Language string
 }
 
 func (q *Queries) TouchFeedByToken(ctx context.Context, token string) (TouchFeedByTokenRow, error) {
 	row := q.db.QueryRow(ctx, touchFeedByToken, token)
 	var i TouchFeedByTokenRow
-	err := row.Scan(&i.UserID, &i.Timezone)
+	err := row.Scan(&i.UserID, &i.Timezone, &i.Language)
 	return i, err
 }
 

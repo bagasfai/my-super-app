@@ -629,7 +629,7 @@ func (s *Service) PayBill(ctx context.Context, p platform.Principal, billID uuid
 		if err := f.Err(); err != nil {
 			return err
 		}
-		note := ptr("Bayar " + b.Name)
+		note := ptr(httpx.T(ctx, "Bayar "+b.Name))
 		mainID, _ := uuid.NewV7()
 		group, _ := uuid.NewV7()
 		var rows []findb.CreateTransactionParams
@@ -661,7 +661,7 @@ func (s *Service) PayBill(ctx context.Context, p platform.Principal, billID uuid
 				feeID, _ := uuid.NewV7()
 				rows = append(rows, findb.CreateTransactionParams{
 					ID: feeID, UserID: p.UserID, AccountID: in.AccountID, TxnDate: paidOn, Amount: -bunga, Kind: "expense",
-					CategoryID: b.CategoryID, Note: ptr("Bunga " + b.Name), TransferGroupID: &group, BillID: &b.ID,
+					CategoryID: b.CategoryID, Note: ptr(httpx.T(ctx, "Bunga "+b.Name)), TransferGroupID: &group, BillID: &b.ID,
 				})
 			}
 		}

@@ -74,7 +74,7 @@ func run() error {
 
 func routes(coreSvc *core.Service, financeSvc *finance.Service) http.Handler {
 	r := chi.NewRouter()
-	r.Use(middleware.RequestID, middleware.RealIP, middleware.Logger, middleware.Recoverer)
+	r.Use(middleware.RequestID, middleware.RealIP, middleware.Logger, middleware.Recoverer, httpx.Language)
 
 	r.Get("/healthz", func(w http.ResponseWriter, _ *http.Request) { w.Write([]byte("ok")) })
 	r.Route("/api/v1", func(r chi.Router) {

@@ -65,6 +65,7 @@ type RegisterInput struct {
 	Password    string `json:"password"`
 	DisplayName string `json:"display_name"`
 	Timezone    string `json:"timezone"`
+	Language    string `json:"language"`
 }
 
 func (in *RegisterInput) validate() error {
@@ -79,6 +80,13 @@ func (in *RegisterInput) validate() error {
 	}
 	if in.DisplayName == "" {
 		f.Add("display_name", "wajib diisi")
+	}
+	switch in.Language {
+	case "":
+		in.Language = httpx.LangEN
+	case httpx.LangEN, httpx.LangID:
+	default:
+		f.Add("language", "bahasa harus en atau id")
 	}
 	if in.Timezone == "" {
 		in.Timezone = "Asia/Jakarta"
@@ -107,6 +115,7 @@ func (s *Service) Register(ctx context.Context, in RegisterInput) (coredb.CoreUs
 	err = dbx.InTx(ctx, s.pool, func(tx pgx.Tx) error {
 		u, err := s.q.WithTx(tx).CreateUser(ctx, coredb.CreateUserParams{
 			ID: id, Email: in.Email, PasswordHash: hash, DisplayName: in.DisplayName, Timezone: in.Timezone,
+			Prefs: []byte(`{"language":"` + in.Language + `"}`),
 		})
 		if err != nil {
 			if dbx.IsUniqueViolation(err) {
@@ -114,8 +123,9 @@ func (s *Service) Register(ctx context.Context, in RegisterInput) (coredb.CoreUs
 			}
 			return err
 		}
+		hookCtx := httpx.WithLang(ctx, in.Language)
 		for _, hook := range s.newUserHooks {
-			if err := hook(ctx, tx, u.ID); err != nil {
+			if err := hook(hookCtx, tx, u.ID); err != nil {
 				return err
 			}
 		}

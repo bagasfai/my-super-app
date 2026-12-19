@@ -11,6 +11,7 @@ import (
 	"io"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -99,6 +100,34 @@ WHERE t.user_id = $1
   AND ($2::date IS NULL OR t.txn_date >= $2::date)
   AND ($3::date IS NULL OR t.txn_date <= $3::date)
 ORDER BY t.txn_date, t.created_at`
+
+// txnSheetEN is the same sheet with English headers and kinds.
+var txnSheetEN = strings.NewReplacer(
+	`"Tanggal"`, `"Date"`, `"Akun"`, `"Account"`, `"Jenis"`, `"Type"`, `"Kategori"`, `"Category"`,
+	`"Jumlah"`, `"Amount"`, `"Catatan"`, `"Note"`, `"Rincian split"`, `"Split"`, `"Akun lawan transfer"`, `"Transfer counterpart"`,
+	`'Pengeluaran'`, `'Expense'`, `'Pemasukan'`, `'Income'`, `'Penyesuaian saldo'`, `'Balance adjustment'`, `'Saldo awal'`, `'Opening balance'`,
+).Replace(txnSheetSQL)
+
+func txnSheet(lang string) string {
+	if lang == httpx.LangEN {
+		return txnSheetEN
+	}
+	return txnSheetSQL
+}
+
+const backupReadmeEN = `Finance data backup, made %s.
+
+transactions.csv
+  Every transaction in a readable form: account, category and tag names, not ids.
+  Amounts are in rupiah without separators. Plus = money into the account, minus = out
+  (for credit cards and loans, minus = more debt).
+  A transfer is two rows: out of one account, into the other.
+
+data/
+  A raw copy of every table, ids included, so it can be fully restored.
+  *_id columns point to the id column in another file (for example transactions.account_id to accounts.id).
+  Dates are YYYY-MM-DD, times in UTC.
+`
 
 const backupReadme = `Backup data keuangan, dibuat %s.
 
@@ -200,21 +229,26 @@ func (s *Service) Backup(ctx context.Context, p platform.Principal) ([]byte, err
 	var buf bytes.Buffer
 	zw := zip.NewWriter(&buf)
 	now := s.clock.Now()
+	lang := httpx.LangFrom(ctx)
 	err := s.readSnapshot(ctx, func(tx pgx.Tx) error {
 		add := func(name string) (io.Writer, error) {
 			return zw.CreateHeader(&zip.FileHeader{Name: name, Method: zip.Deflate, Modified: now})
 		}
-		f, err := add("BACA-SAYA.txt")
+		readme, readmeText, sheet := "BACA-SAYA.txt", backupReadme, "transaksi.csv"
+		if lang == httpx.LangEN {
+			readme, readmeText, sheet = "README.txt", backupReadmeEN, "transactions.csv"
+		}
+		f, err := add(readme)
 		if err != nil {
 			return err
 		}
-		fmt.Fprintf(f, backupReadme, now.UTC().Format(time.RFC3339))
-		if f, err = add("transaksi.csv"); err != nil {
+		fmt.Fprintf(f, readmeText, now.UTC().Format(time.RFC3339))
+		if f, err = add(sheet); err != nil {
 			return err
 		}
 		f.Write(utf8BOM)
-		if err := writeCSV(ctx, tx, f, txnSheetSQL, p.UserID, nil, nil); err != nil {
-			return fmt.Errorf("transaksi.csv: %w", err)
+		if err := writeCSV(ctx, tx, f, txnSheet(lang), p.UserID, nil, nil); err != nil {
+			return fmt.Errorf("%s: %w", sheet, err)
 		}
 		for _, t := range backupTables {
 			f, err := add(t.file)
@@ -241,7 +275,7 @@ func (s *Service) TransactionsCSV(ctx context.Context, p platform.Principal, fro
 	var buf bytes.Buffer
 	buf.Write(utf8BOM)
 	err := s.readSnapshot(ctx, func(tx pgx.Tx) error {
-		return writeCSV(ctx, tx, &buf, txnSheetSQL, p.UserID, from, to)
+		return writeCSV(ctx, tx, &buf, txnSheet(httpx.LangFrom(ctx)), p.UserID, from, to)
 	})
 	return buf.Bytes(), err
 }
@@ -288,11 +322,18 @@ func (s *Service) handleTransactionsCSV(w http.ResponseWriter, r *http.Request) 
 		return err
 	}
 	name := "transaksi"
+	if httpx.LangFrom(r.Context()) == httpx.LangEN {
+		name = "transactions"
+	}
 	if from != nil {
 		name += "-" + from.Format(httpx.DateLayout)
 	}
 	if to != nil {
-		name += "-sd-" + to.Format(httpx.DateLayout)
+		sep := "-sd-"
+		if httpx.LangFrom(r.Context()) == httpx.LangEN {
+			sep = "-to-"
+		}
+		name += sep + to.Format(httpx.DateLayout)
 	}
 	download(w, "text/csv; charset=utf-8", name+".csv", body)
 	return nil

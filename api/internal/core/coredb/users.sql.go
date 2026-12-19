@@ -12,8 +12,8 @@ import (
 )
 
 const createUser = `-- name: CreateUser :one
-INSERT INTO core.users (id, email, password_hash, display_name, timezone)
-VALUES ($1, $2, $3, $4, $5)
+INSERT INTO core.users (id, email, password_hash, display_name, timezone, prefs)
+VALUES ($1, $2, $3, $4, $5, $6)
 RETURNING id, email, password_hash, display_name, timezone, prefs, created_at, updated_at
 `
 
@@ -23,6 +23,7 @@ type CreateUserParams struct {
 	PasswordHash string
 	DisplayName  string
 	Timezone     string
+	Prefs        []byte
 }
 
 func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (CoreUser, error) {
@@ -32,6 +33,7 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (CoreUse
 		arg.PasswordHash,
 		arg.DisplayName,
 		arg.Timezone,
+		arg.Prefs,
 	)
 	var i CoreUser
 	err := row.Scan(
@@ -73,6 +75,35 @@ SELECT id, email, password_hash, display_name, timezone, prefs, created_at, upda
 
 func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (CoreUser, error) {
 	row := q.db.QueryRow(ctx, getUserByID, id)
+	var i CoreUser
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.PasswordHash,
+		&i.DisplayName,
+		&i.Timezone,
+		&i.Prefs,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const setUserLanguage = `-- name: SetUserLanguage :one
+UPDATE core.users
+SET prefs = prefs || jsonb_build_object('language', $2::text),
+    updated_at = now()
+WHERE id = $1
+RETURNING id, email, password_hash, display_name, timezone, prefs, created_at, updated_at
+`
+
+type SetUserLanguageParams struct {
+	ID       uuid.UUID
+	Language string
+}
+
+func (q *Queries) SetUserLanguage(ctx context.Context, arg SetUserLanguageParams) (CoreUser, error) {
+	row := q.db.QueryRow(ctx, setUserLanguage, arg.ID, arg.Language)
 	var i CoreUser
 	err := row.Scan(
 		&i.ID,

@@ -307,6 +307,6 @@ func syncEventAllocation(ctx context.Context, q *findb.Queries, p platform.Princ
 		return err
 	}
 	id, _ := uuid.NewV7()
-	_, err = q.CreateAllocation(ctx, findb.CreateAllocationParams{ID: id, UserID: p.UserID, GoalID: g.ID, AllocDate: date, Amount: amount, TransactionID: &txnID, Note: ptr("Dipakai untuk " + ev.Name)})
+	_, err = q.CreateAllocation(ctx, findb.CreateAllocationParams{ID: id, UserID: p.UserID, GoalID: g.ID, AllocDate: date, Amount: amount, TransactionID: &txnID, Note: ptr(httpx.T(ctx, "Dipakai untuk "+ev.Name))})
 	return err
 }

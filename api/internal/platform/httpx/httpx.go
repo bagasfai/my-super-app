@@ -63,12 +63,13 @@ func JSON(w http.ResponseWriter, status int, v any) {
 
 func WriteError(w http.ResponseWriter, r *http.Request, err error) {
 	var e *Error
+	lang := LangFrom(r.Context())
 	if errors.As(err, &e) {
-		JSON(w, e.Status, map[string]any{"error": e})
+		JSON(w, e.Status, map[string]any{"error": translateError(lang, e)})
 		return
 	}
 	slog.ErrorContext(r.Context(), "internal error", "method", r.Method, "path", r.URL.Path, "err", err)
-	JSON(w, http.StatusInternalServerError, map[string]any{"error": &Error{Code: "internal", Message: "Terjadi kesalahan di server"}})
+	JSON(w, http.StatusInternalServerError, map[string]any{"error": translateError(lang, &Error{Code: "internal", Message: "Terjadi kesalahan di server"})})
 }
 
 // Handler lets handlers return an error instead of writing it themselves.

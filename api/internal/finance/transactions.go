@@ -38,7 +38,7 @@ type Txn struct {
 	EventName       *string    `json:"event_name"`
 	Tags            []string   `json:"tags"`
 	CreatedAt       time.Time  `json:"created_at"`
-	InstallmentOf   int        `json:"installment_count,omitempty"` // months a card purchase is split into
+	InstallmentOf   int        `json:"installment_count,omitempty"`   // months a card purchase is split into
 	InstallmentPer  int64      `json:"installment_monthly,omitempty"` // what the bank bills a month, interest included
 	InstallmentFee  int64      `json:"installment_fee,omitempty"`
 	Splits          []TxnSplit `json:"splits"` // empty unless the receipt is split across categories
@@ -336,9 +336,9 @@ type UpdateTxnInput struct {
 	TagIDs     *[]uuid.UUID `json:"tag_ids"`
 	EventID    OptionalID   `json:"event_id"` // null clears, left out keeps
 	// InstallmentCount: left out keeps the split, 0 removes it.
-	InstallmentCount   *int16 `json:"installment_count"`
-	InstallmentMonthly *int64 `json:"installment_monthly"`
-	InstallmentFee     *int64 `json:"installment_fee"`
+	InstallmentCount   *int16        `json:"installment_count"`
+	InstallmentMonthly *int64        `json:"installment_monthly"`
+	InstallmentFee     *int64        `json:"installment_fee"`
 	Splits             *[]SplitInput `json:"splits"` // left out keeps the parts, [] removes the split
 }
 
@@ -570,7 +570,7 @@ func (s *Service) CreateTransfer(ctx context.Context, p platform.Principal, in T
 			feeID, _ := uuid.NewV7()
 			legs = append(legs, findb.CreateTransactionParams{
 				ID: feeID, UserID: p.UserID, AccountID: in.FromAccountID, TxnDate: in.TxnDate.Time, Amount: -in.Fee,
-				Kind: "expense", CategoryID: &cat.ID, Note: ptr("Biaya admin transfer"), TransferGroupID: &group,
+				Kind: "expense", CategoryID: &cat.ID, Note: ptr(httpx.T(ctx, "Biaya admin transfer")), TransferGroupID: &group,
 			})
 		}
 		for _, leg := range legs {

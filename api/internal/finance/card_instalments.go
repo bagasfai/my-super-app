@@ -103,7 +103,7 @@ func syncCardInstalment(ctx context.Context, q *findb.Queries, p platform.Princi
 
 // instalmentTitle names the plan in Tagihan: the note, else the category, else a plain label.
 func instalmentTitle(ctx context.Context, q *findb.Queries, p platform.Principal, note *string, categoryID *uuid.UUID) (string, error) {
-	t := "Cicilan kartu"
+	t := httpx.T(ctx, "Cicilan kartu")
 	if n := cleanNote(note); n != nil {
 		t = *n
 	} else if categoryID != nil {
