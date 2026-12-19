@@ -3,7 +3,7 @@
 import { QueryClient, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { api, ApiError } from "./api";
 import { emptyFilter, filterQuery, isEmptyFilter, type SavedFilter, type TxnFilter, type TxnTotals } from "./filters";
-import type { Account, Bills, BillsFeed, Events, Goals, Report, Rule, Template, Budget, Category, Home, NetWorth, Period, Tag, Txn } from "./types";
+import type { Account, Bills, FireView, BillsFeed, Events, Goals, Report, Rule, Template, Budget, Category, Home, NetWorth, Period, Tag, Txn } from "./types";
 
 export function makeQueryClient() {
   return new QueryClient({
@@ -32,6 +32,7 @@ export const keys = {
   templates: ["finance", "templates"] as const,
   rules: ["finance", "rules"] as const,
   goals: ["finance", "goals"] as const,
+  fire: ["finance", "fire"] as const,
   events: ["finance", "events"] as const,
   reports: (around: string, exclude: string) => ["finance", "reports", around, exclude] as const,
 };
@@ -134,6 +135,10 @@ export function useGoals() {
   return useQuery({ queryKey: keys.goals, queryFn: ({ signal }) => api<Goals>("/finance/goals", { signal }) });
 }
 
+export function useFire() {
+  return useQuery({ queryKey: keys.fire, queryFn: ({ signal }) => api<FireView>("/finance/fire", { signal }) });
+}
+
 export function useEvents() {
   return useQuery({ queryKey: keys.events, queryFn: ({ signal }) => api<Events>("/finance/events", { signal }) });
 }
@@ -153,7 +158,7 @@ export function refreshAfterBudgetChange(qc: QueryClient) {
 }
 
 export function refreshAfterMoneyChange(qc: QueryClient) {
-  for (const key of [keys.home, keys.accounts, ["finance", "transactions"], ["finance", "budget"], keys.bills, ["finance", "reports"], keys.goals, keys.events]) {
+  for (const key of [keys.home, keys.accounts, ["finance", "transactions"], ["finance", "budget"], keys.bills, ["finance", "reports"], keys.goals, keys.events, keys.fire]) {
     qc.invalidateQueries({ queryKey: key });
   }
 }

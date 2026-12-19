@@ -358,3 +358,39 @@ export interface BillsFeed {
   created_at: string | null;
   last_fetched_at: string | null;
 }
+
+export interface FirePlan {
+  age: number | null;
+  target_age: number;
+  return_pct: number;
+  inflation_pct: number;
+  monthly_contribution: number | null;
+  monthly_spend: number | null;
+  exclude_tags: string[];
+  emergency_goal_id: string | null;
+  saved: boolean;
+}
+
+export interface FireAccount {
+  id: string;
+  name: string;
+  balance: number;
+}
+
+export interface FireView {
+  today: string;
+  plan: FirePlan;
+  data: {
+    from: string;
+    to: string;
+    days: number;
+    avg_spend: number;
+    avg_income: number;
+    suggested_contribution: number;
+    invested: number;
+    investments: FireAccount[];
+    debt: number;
+    debts: FireAccount[];
+    emergency: { goal_id: string; name: string; saved: number; target: number } | null;
+  };
+}

@@ -175,6 +175,19 @@ type FinanceEventLine struct {
 	SortOrder  int32
 }
 
+type FinanceFirePlan struct {
+	UserID              uuid.UUID
+	BirthYear           *int16
+	TargetAge           int16
+	ReturnBp            int32
+	InflationBp         int32
+	MonthlyContribution *int64
+	MonthlySpend        *int64
+	ExcludeTags         []uuid.UUID
+	EmergencyGoalID     *uuid.UUID
+	UpdatedAt           time.Time
+}
+
 type FinanceGoal struct {
 	ID           uuid.UUID
 	UserID       uuid.UUID

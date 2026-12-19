@@ -73,6 +73,8 @@ func (s *Service) Routes(r chi.Router) {
 	r.Method(http.MethodGet, "/export/backup.zip", h(s.handleBackup))
 	r.Method(http.MethodGet, "/export/transactions.csv", h(s.handleTransactionsCSV))
 	r.Method(http.MethodGet, "/reports", h(s.handleReports))
+	r.Method(http.MethodGet, "/fire", h(s.handleFire))
+	r.Method(http.MethodPut, "/fire", h(s.handleSaveFire))
 
 	r.Method(http.MethodGet, "/templates", h(s.handleListTemplates))
 	r.Method(http.MethodPost, "/templates", h(s.handleCreateTemplate))

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { Acara, Goal } from "@/lib/types";
@@ -7,6 +8,7 @@ import { MONTHS, longToday, num, parseDate } from "@/lib/format";
 import { eventRange, eventWhen, goalPlan, goalStatus } from "@/lib/savings";
 import { refreshAfterMoneyChange, useAccounts, useCategories, useEvents, useGoals } from "@/lib/queries";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { ChevronRight } from "@/components/Icons";
 import { SyncPill } from "@/components/SyncPill";
 import { Toast } from "@/components/Toast";
 import { EventSheet, GoalBar, GoalFormSheet, GoalSheet } from "@/components/SavingsSheets";
@@ -90,6 +92,14 @@ export default function TabunganPage() {
               </table>
             </section>
           )}
+
+          <Link href="/pensiun" className="fire-link" data-testid="fire-link">
+            <span style={{ flex: 1 }}>
+              <b>Pensiun dini</b>
+              <small>Kapan bisa berhenti kerja, dari pengeluaran dan investasimu.</small>
+            </span>
+            <ChevronRight />
+          </Link>
         </div>
 
         <div className="desk-main">
